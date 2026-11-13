@@ -888,15 +888,60 @@
       if (view) applyFilters(view);
     });
     saveBtn.addEventListener('click', () => {
-      const name = prompt(I18N.t('items.saveViewPrompt'));
-      if (!name || !name.trim()) return;
-      const all = loadSavedViews();
-      all[projectId] = all[projectId] || {};
-      all[projectId][name.trim()] = currentFilters();
-      localStorage.setItem(SAVED_VIEWS_KEY, JSON.stringify(all));
-      refreshSavedViewsUI();
-      sel.value = name;
-      showToast(I18N.t('common.save'));
+      const backdrop = openModal(`
+        <h3 data-i18n="items.saveViewTitle"></h3>
+        <div class="form-field">
+          <label for="view-name-input" data-i18n="items.saveViewPrompt"></label>
+          <input type="text" id="view-name-input" maxlength="40" autocomplete="off">
+        </div>
+        <p class="form-error hidden" id="view-name-error"></p>
+        <div class="modal-actions">
+          <button class="btn secondary" id="save-view-cancel" data-i18n="common.cancel"></button>
+          <button class="btn" id="save-view-confirm" data-i18n="items.saveView"></button>
+        </div>
+      `);
+      const input = backdrop.querySelector('#view-name-input');
+      const errEl = backdrop.querySelector('#view-name-error');
+      const confirmBtn = backdrop.querySelector('#save-view-confirm');
+      const showError = (msg) => {
+        errEl.textContent = msg;
+        errEl.classList.remove('hidden');
+        input.focus();
+      };
+      const commit = () => {
+        const name = input.value.trim();
+        if (!name) {
+          showError(I18N.t('items.saveViewRequired'));
+          return;
+        }
+        const all = loadSavedViews();
+        all[projectId] = all[projectId] || {};
+        if (all[projectId][name] && name !== sel.dataset.pendingOverwrite) {
+          // Offer overwrite of an existing view with the same name.
+          errEl.textContent = I18N.t('items.saveViewExists').replace('{name}', name);
+          errEl.classList.remove('hidden');
+          confirmBtn.textContent = I18N.t('items.overwriteView');
+          sel.dataset.pendingOverwrite = name;
+          return;
+        }
+        delete sel.dataset.pendingOverwrite;
+        all[projectId][name] = currentFilters();
+        localStorage.setItem(SAVED_VIEWS_KEY, JSON.stringify(all));
+        refreshSavedViewsUI();
+        sel.value = name;
+        delBtn.classList.remove('hidden');
+        backdrop.remove();
+        showToast(I18N.t('common.save'));
+      };
+      input.addEventListener('input', () => {
+        errEl.classList.add('hidden');
+        confirmBtn.textContent = I18N.t('items.saveView');
+        delete sel.dataset.pendingOverwrite;
+      });
+      confirmBtn.addEventListener('click', commit);
+      input.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') commit();
+      });
     });
     delBtn.addEventListener('click', () => {
       const name = sel.value;
