@@ -259,7 +259,7 @@
             <div><label data-i18n="items.probability"></label>
               <select id="it-probability"><option value=""></option>${LEVELS.map((l) => `<option value="${l}" ${editing?.probability === l ? 'selected' : ''}>${I18N.t('level.' + l)}</option>`).join('')}</select></div>
             <div><label data-i18n="items.impact"></label>
-              <select id="it-impact"><option value=""></option>${LEVELS3.map((l) => `<option value="${l}" ${editing?.impact === l ? 'selected' : ''}>${I18N.t('level.' + l)}</option>`).join('')}</select></div>
+              <select id="it-impact"><option value=""></option>${LEVELS.map((l) => `<option value="${l}" ${editing?.impact === l ? 'selected' : ''}>${I18N.t('level.' + l)}</option>`).join('')}</select></div>
           </div>
           <label data-i18n="items.mitigation"></label>
           <textarea id="it-mitigation" rows="2">${escapeHtml(editing?.mitigation || '')}</textarea>`;
@@ -457,10 +457,7 @@
         const username = backdrop.querySelector('#st-member-username').value.trim();
         const role = backdrop.querySelector('#st-member-role').value;
         try {
-          const users = await API.get('/api/admin/users'); // may 403 for non-admins; fallback below
-          const target = users.users.find((u) => u.username === username);
-          if (!target) throw new Error('User not found');
-          await API.put('/api/projects/' + p.id + '/members/' + target.id, { role });
+          await API.post('/api/projects/' + p.id + '/members', { username, role });
           showToast('Member added');
           backdrop.remove();
         } catch (err) {
@@ -496,6 +493,15 @@
     } catch (err) {
       showToast(err.message, true);
     }
+  });
+
+  // --- Add item button ---
+  document.getElementById('add-item-btn').addEventListener('click', () => {
+    if (!['owner', 'editor'].includes(state.myRole)) {
+      showToast(I18N.t('items.viewOnly'), true);
+      return;
+    }
+    openItemModal();
   });
 
   // --- Tabs & filters ---
@@ -540,11 +546,14 @@
   });
 
   // --- Init ---
-  loadProject();
-  loadItems();
+  I18N.load().then(() => {
+    populateFilters();
+    loadProject();
+    loadItems();
+  });
 
-  // Populate status filter options
-  (function populateFilters() {
+  // Populate status filter options (after i18n is loaded)
+  function populateFilters() {
     const statusSel = document.getElementById('filter-status');
     const statuses = ['open', 'in-progress', 'waiting', 'mitigated', 'validated', 'invalidated', 'resolved', 'satisfied', 'closed'];
     for (const s of statuses) {
@@ -553,5 +562,5 @@
       opt.textContent = I18N.t('status.' + s);
       statusSel.appendChild(opt);
     }
-  })();
+  }
 })();

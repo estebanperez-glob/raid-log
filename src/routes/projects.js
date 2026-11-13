@@ -136,6 +136,24 @@ function register(app) {
   }));
 
   // --- Members management (owner only) ---
+  // Add member by username (avoids exposing the user directory to non-admins).
+  app.post('/api/projects/:id/members', ah(async (req, res) => {
+    const access = await requireProjectAccess(req, res, { minRole: 'owner' });
+    if (!access) return;
+    const username = String(req.body.username || '').trim();
+    const role = req.body.role === 'viewer' ? 'viewer' : 'editor';
+    if (!username) return res.status(400).json({ error: 'Username is required' });
+    if (username === access.user.username) return res.status(400).json({ error: 'You are already the project owner' });
+    const target = await db.get('SELECT id, username FROM users WHERE username = $1', [username]);
+    if (!target) return res.status(404).json({ error: 'User not found: ' + username });
+    await db.run(
+      `INSERT INTO project_members (project_id, user_id, role) VALUES ($1, $2, $3)
+       ON CONFLICT (project_id, user_id) DO UPDATE SET role = EXCLUDED.role`,
+      [access.project.id, target.id, role]);
+    await logAudit(access.project.id, access.user.id, 'update', 'member', target.id, `Added member "${username}" as ${role}`);
+    res.status(201).json({ ok: true, user_id: target.id });
+  }));
+
   app.put('/api/projects/:id/members/:userId', ah(async (req, res) => {
     const access = await requireProjectAccess(req, res, { minRole: 'owner' });
     if (!access) return;

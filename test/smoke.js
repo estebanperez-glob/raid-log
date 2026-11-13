@@ -61,7 +61,8 @@ async function main() {
   const joinCode = gp.data.project.join_code;
 
   const list0 = await api('GET', '/api/projects', { token: ownerToken });
-  check('list projects 200 (1 owned)', list0.status === 200 && list0.data.projects.length === 1);
+  const owned = list0.data.projects.filter((p) => p.my_role === 'owner');
+  check('list projects 200 (1 owned)', list0.status === 200 && owned.length === 1);
 
   // user2 joins by code
   const join = await api('POST', '/api/join', { token: memberToken, body: { join_code: joinCode } });
