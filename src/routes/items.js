@@ -42,7 +42,7 @@ function validateItemPayload(body, { existing = null } = {}) {
     else if (title.length > 120) errors.push('Title must be at most 120 characters');
     else item.title = title;
   }
-  if (body.description !== undefined) item.description = String(body.description).trim() || null;
+  if (body.description !== undefined) item.description = String(body.description ?? '').trim() || null;
   if (body.status !== undefined) {
     const allowed = STATUSES[currentType] || [];
     if (!allowed.includes(body.status)) errors.push(`Invalid status for type ${currentType || 'unknown'}`);
@@ -56,8 +56,8 @@ function validateItemPayload(body, { existing = null } = {}) {
       else item.owner_id = ownerId;
     }
   }
-  if (body.due_date !== undefined) item.due_date = String(body.due_date).trim() || null;
-  if (body.action_plan !== undefined) item.action_plan = String(body.action_plan).trim() || null;
+  if (body.due_date !== undefined) item.due_date = String(body.due_date ?? '').trim() || null;
+  if (body.action_plan !== undefined) item.action_plan = String(body.action_plan ?? '').trim() || null;
   // risk
   if (body.probability !== undefined) {
     if (body.probability !== null && !LEVELS3.includes(body.probability)) errors.push('Invalid probability');
@@ -67,18 +67,18 @@ function validateItemPayload(body, { existing = null } = {}) {
     if (body.impact !== null && !LEVELS3.includes(body.impact)) errors.push('Invalid impact');
     else item.impact = body.impact;
   }
-  if (body.mitigation !== undefined) item.mitigation = String(body.mitigation).trim() || null;
+  if (body.mitigation !== undefined) item.mitigation = String(body.mitigation ?? '').trim() || null;
   // assumption
-  if (body.validation_plan !== undefined) item.validation_plan = String(body.validation_plan).trim() || null;
+  if (body.validation_plan !== undefined) item.validation_plan = String(body.validation_plan ?? '').trim() || null;
   // issue
   if (body.severity !== undefined) {
     if (body.severity !== null && !SEVERITIES.includes(body.severity)) errors.push('Invalid severity');
     else item.severity = body.severity;
   }
-  if (body.resolution !== undefined) item.resolution = String(body.resolution).trim() || null;
+  if (body.resolution !== undefined) item.resolution = String(body.resolution ?? '').trim() || null;
   // dependency
-  if (body.depends_on !== undefined) item.depends_on = String(body.depends_on).trim() || null;
-  if (body.decision_outcome !== undefined) item.decision_outcome = String(body.decision_outcome).trim() || null;
+  if (body.depends_on !== undefined) item.depends_on = String(body.depends_on ?? '').trim() || null;
+  if (body.decision_outcome !== undefined) item.decision_outcome = String(body.decision_outcome ?? '').trim() || null;
   return { errors, item };
 }
 

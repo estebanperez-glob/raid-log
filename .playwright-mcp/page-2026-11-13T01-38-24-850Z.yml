@@ -1,0 +1,118 @@
+- generic [ref=f4e1]:
+  - generic [ref=f4e2]:
+    - link "Skip to content" [ref=f4e3] [cursor=pointer]:
+      - /url: "#main"
+    - banner [ref=f4e4]:
+      - link "◆ RAID Log" [ref=f4e5] [cursor=pointer]:
+        - /url: /app.html
+      - navigation "Main" [ref=f4e6]:
+        - link "Proyectos" [ref=f4e44] [cursor=pointer]:
+          - /url: /app.html
+        - link "Mis ítems" [ref=f4e45] [cursor=pointer]:
+          - /url: /my-items.html
+      - generic [ref=f4e9]:
+        - generic [ref=f4e10]: e2e_prod_check
+        - button "Toggle theme" [ref=f4e11] [cursor=pointer]: 🌙
+        - button "Change language" [ref=f4e12] [cursor=pointer]: EN
+        - button "Salir" [ref=f4e46] [cursor=pointer]
+  - main [ref=f4e14]:
+    - link "Proyectos" [ref=f4e47] [cursor=pointer]:
+      - /url: /app.html
+    - generic [ref=f4e15]:
+      - heading "E2E Prod Check" [level=2] [ref=f4e48]
+      - generic [ref=f4e16]:
+        - button "Configuración" [ref=f4e49] [cursor=pointer]
+        - button "Añadir ítem" [ref=f4e50] [cursor=pointer]
+    - paragraph
+    - generic [ref=f4e19]:
+      - generic [ref=f4e20]:
+        - heading "Salud del proyecto" [level=3] [ref=f4e51]
+        - generic [ref=f4e21] [cursor=pointer]: Exportar CSV
+      - generic [ref=f4e52]:
+        - generic [ref=f4e53]:
+          - generic [ref=f4e54]: "90"
+          - generic [ref=f4e55]: Salud del proyecto
+        - generic [ref=f4e56]:
+          - generic [ref=f4e57]: "0"
+          - generic [ref=f4e58]: Vencidos
+        - generic [ref=f4e59]:
+          - generic [ref=f4e60]: "1"
+          - generic [ref=f4e61]: Issues abiertos
+        - generic [ref=f4e62]:
+          - generic [ref=f4e63]: "1"
+          - generic [ref=f4e64]: Riesgos abiertos
+      - generic [ref=f4e22]:
+        - button "Todos" [ref=f4e65] [cursor=pointer]
+        - button "Riesgos" [ref=f4e66] [cursor=pointer]
+        - button "Supuestos" [ref=f4e67] [cursor=pointer]
+        - button "Problemas" [ref=f4e68] [cursor=pointer]
+        - button "Dependencias" [ref=f4e69] [cursor=pointer]
+      - generic [ref=f4e28]:
+        - combobox [ref=f4e29]:
+          - option "Todos" [selected]
+          - option "Abierto"
+          - option "En progreso"
+          - option "En espera"
+          - option "Mitigado"
+          - option "Validado"
+          - option "Invalidado"
+          - option "Resuelto"
+          - option "Satisfecha"
+          - option "Cerrado"
+        - combobox [ref=f4e30]:
+          - option "Todos" [selected]
+          - option "Míos"
+        - generic [ref=f4e31]:
+          - checkbox "Vencidos" [ref=f4e70]
+          - generic [ref=f4e71]: Vencidos
+      - table [ref=f4e35]:
+        - rowgroup [ref=f4e36]:
+          - row [ref=f4e72]:
+            - columnheader "Tipo" [ref=f4e73]
+            - columnheader "Título" [ref=f4e74]
+            - columnheader "Estado" [ref=f4e75]
+            - columnheader "Responsable" [ref=f4e76]
+            - columnheader "Fecha límite" [ref=f4e77]
+            - columnheader [ref=f4e43]
+        - rowgroup [ref=f4e78]:
+          - row [ref=f4e128]:
+            - cell "Riesgo" [ref=f4e129]
+            - 'cell "Riesgo de retraso en integración P: Alto I: Medio" [ref=f4e131]':
+              - strong [ref=f4e132]: Riesgo de retraso en integración
+              - generic [ref=f4e133]: "P: Alto"
+              - generic [ref=f4e134]: "I: Medio"
+            - cell "Abierto" [ref=f4e135]
+            - cell "Sin asignar" [ref=f4e137]
+            - cell [ref=f4e138]
+            - cell [ref=f4e139]:
+              - button "Editar" [ref=f4e140] [cursor=pointer]
+              - button "Eliminar" [ref=f4e141] [cursor=pointer]
+              - button "Comentarios" [ref=f4e142] [cursor=pointer]
+  - generic [ref=f4e144]:
+    - heading "Configuración" [level=3] [ref=f4e145]
+    - generic [ref=f4e146]: Nombre
+    - textbox [active] [ref=f4e147]: E2E Prod Check
+    - generic [ref=f4e148]: Descripción
+    - textbox [ref=f4e149]
+    - generic [ref=f4e150]: Visibilidad
+    - combobox [ref=f4e151]:
+      - option "Privado (solo invitados)" [selected]
+      - option "Abierto a la organización"
+    - generic [ref=f4e152]: Código de invitación
+    - generic [ref=f4e153]:
+      - textbox [ref=f4e154]: 1484cb17
+      - button "📋" [ref=f4e155] [cursor=pointer]
+    - paragraph [ref=f4e156]: Comparte este código para que otros se unan como editores
+    - heading "Miembros" [level=4] [ref=f4e157]
+    - paragraph [ref=f4e159]: —
+    - generic [ref=f4e160]: Añadir miembro
+    - generic [ref=f4e161]:
+      - textbox "username" [ref=f4e163]
+      - combobox [ref=f4e165]:
+        - option "Editor" [selected]
+        - option "Viewer"
+      - button "+" [ref=f4e167] [cursor=pointer]
+    - alert [ref=f4e168]
+    - button "Eliminar proyecto" [ref=f4e170] [cursor=pointer]
+    - button "Cerrar" [ref=f4e172] [cursor=pointer]
+    - button [ref=f4e174] [cursor=pointer]

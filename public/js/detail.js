@@ -63,6 +63,13 @@
     // Members are shown in the settings modal; nothing inline for now.
   }
 
+  // Reload items + dashboard + history after any item mutation.
+  function refreshAfterChange() {
+    loadItems();
+    loadDashboard();
+    loadHistory();
+  }
+
   async function loadDashboard() {
     try {
       const data = await API.get('/api/projects/' + projectId + '/dashboard');
@@ -188,7 +195,7 @@
         try {
           await API.del('/api/items/' + btn.dataset.id);
           showToast('Deleted');
-          loadItems();
+          refreshAfterChange();
         } catch (err) { showToast(err.message, true); }
       });
     });
@@ -223,9 +230,9 @@
         </div>
       </div>
       <label data-i18n="items.field.title"></label>
-      <input id="it-title" maxlength="120">
+      <input id="it-title" maxlength="120" value="${escapeHtml(editing?.title || '')}">
       <label data-i18n="items.description"></label>
-      <textarea id="it-description" rows="2"></textarea>
+      <textarea id="it-description" rows="2">${escapeHtml(editing?.description || '')}</textarea>
       <div class="form-row">
         <div>
           <label data-i18n="items.owner"></label>
@@ -233,11 +240,11 @@
         </div>
         <div>
           <label data-i18n="items.dueDate"></label>
-          <input id="it-due" type="date">
+          <input id="it-due" type="date" value="${escapeHtml(editing?.due_date || '')}">
         </div>
       </div>
       <label data-i18n="items.actionPlan"></label>
-      <textarea id="it-action" rows="2"></textarea>
+      <textarea id="it-action" rows="2">${escapeHtml(editing?.action_plan || '')}</textarea>
       <div id="it-type-fields"></div>
       <p class="auth-error" id="it-error" role="alert"></p>
       <div class="modal-actions">
@@ -350,7 +357,7 @@
         else await API.post('/api/projects/' + state.project.id + '/items', payload);
         backdrop.remove();
         showToast('Saved');
-        loadItems();
+        refreshAfterChange();
       } catch (err) {
         backdrop.querySelector('#it-error').textContent = err.message;
         saveBtn.disabled = false;
@@ -555,9 +562,10 @@
   });
 
   // --- Init ---
-  I18N.load().then(() => {
+  I18N.load().then(async () => {
     populateFilters();
-    loadProject();
+    // Load project first: renderItems needs state.myRole to show edit buttons.
+    await loadProject();
     loadItems();
   });
 

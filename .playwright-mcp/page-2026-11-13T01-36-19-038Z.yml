@@ -1,0 +1,15 @@
+- generic [ref=e2]:
+  - heading "◆ RAID Log" [level=1] [ref=e3]
+  - paragraph
+  - generic [ref=e4]:
+    - tablist [ref=e5]:
+      - button [ref=e6] [cursor=pointer]
+      - button [ref=e7] [cursor=pointer]
+    - generic [ref=e8]:
+      - textbox [ref=e9]
+      - textbox [ref=e10]
+      - alert [ref=e11]
+      - button [ref=e12] [cursor=pointer]
+      - paragraph:
+        - link:
+          - /url: "#"

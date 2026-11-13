@@ -111,6 +111,17 @@ function openModal(innerHtml) {
   backdrop.addEventListener('click', (e) => {
     if (e.target === backdrop) backdrop.remove();
   });
+  // Auto-wire cancel/close buttons and the Escape key.
+  backdrop.querySelectorAll('[id$="-cancel"], [id$="-close"]').forEach((btn) => {
+    btn.addEventListener('click', () => backdrop.remove());
+  });
+  const onKey = (e) => {
+    if (e.key === 'Escape') {
+      backdrop.remove();
+      document.removeEventListener('keydown', onKey);
+    }
+  };
+  document.addEventListener('keydown', onKey);
   document.body.appendChild(backdrop);
   // Modals are injected dynamically — translate their data-i18n labels now.
   I18N.apply();
@@ -143,7 +154,7 @@ function buildHeader(active) {
         ${links.map((l) => `<a href="${l.href}" class="${l.key === active ? 'active' : ''}" data-i18n="${l.key}"></a>`).join('')}
       </nav>
       <div class="header-controls">
-        <span class="nav-user">${username}</span>
+        <span class="nav-user">${escapeHtml(username)}</span>
         <button class="header-btn theme-toggle" aria-label="Toggle theme">🌙</button>
         <button class="header-btn lang-toggle" aria-label="Change language">EN</button>
         <button class="header-btn logout-btn" data-i18n="nav.logout"></button>
