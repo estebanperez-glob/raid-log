@@ -2,7 +2,8 @@
 (function () {
   if (!requireLogin()) return;
   document.getElementById('header-root').innerHTML = buildHeader('nav.projects');
-  I18N.load().then(() => wireHeader());
+  document.getElementById('footer-root').innerHTML = buildFooter();
+  I18N.load().then(() => { wireHeader(); wireFooter(); });
 
   const grid = document.getElementById('projects-grid');
 

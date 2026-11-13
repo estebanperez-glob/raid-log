@@ -5,13 +5,17 @@
   if (!projectId) { location.href = '/app.html'; return; }
 
   document.getElementById('header-root').innerHTML = buildHeader('nav.projects');
-  I18N.load().then(() => wireHeader());
+  document.getElementById('footer-root').innerHTML = buildFooter();
+  I18N.load().then(() => { wireHeader(); wireFooter(); });
 
   const state = {
     type: 'all',
     status: '',
     owner: '',
     overdue: false,
+    search: '',
+    sort: '',
+    sortDir: 'asc',
     project: null,
     myRole: 'viewer',
     members: [],
@@ -120,20 +124,57 @@
     }
   }
 
+  // Client-side search + sort over the fetched items.
+  function visibleItems(items) {
+    let out = items;
+    if (state.search) {
+      const q = state.search.toLowerCase();
+      out = out.filter((i) =>
+        (i.title || '').toLowerCase().includes(q) ||
+        (i.description || '').toLowerCase().includes(q) ||
+        (i.owner_username || '').toLowerCase().includes(q));
+    }
+    if (state.sort) {
+      const dir = state.sortDir === 'desc' ? -1 : 1;
+      out = [...out].sort((a, b) => {
+        return a[state.sort] == null ? 1 : b[state.sort] == null ? -1
+          : (a[state.sort] || '').toString().localeCompare(b[state.sort] || '') * dir;
+      });
+    }
+    return out;
+  }
+
+  function updateItemsCount() {
+    const el = document.getElementById('items-count');
+    if (!el) return;
+    const shown = document.querySelectorAll('#items-tbody tr:not(.empty-row)').length;
+    const total = (state.lastItems || []).length;
+    el.textContent = state.search || state.sort
+      ? `${shown} / ${total}`
+      : String(total);
+  }
+
   function renderItems(items) {
     const tbody = document.getElementById('items-tbody');
     tbody.innerHTML = '';
-    if (!items.length) {
+    const shown = visibleItems(items);
+    updateItemsCount();
+    if (!shown.length) {
       tbody.innerHTML = '<tr><td colspan="6" class="empty-state" data-i18n="items.empty"></td></tr>';
       I18N.apply();
       return;
     }
     const canEdit = ['owner', 'editor'].includes(state.myRole);
-    for (const item of items) {
+    for (const item of shown) {
       const tr = document.createElement('tr');
       const isOverdue = item.due_date && item.due_date < todayStr() &&
         !['closed', 'mitigated', 'validated', 'satisfied'].includes(item.status);
       const extra = buildExtraCells(item);
+      const statusCell = canEdit
+        ? `<select class="status-select" data-id="${item.id}" data-type="${item.type}" aria-label="${I18N.t('items.status')}">
+             ${(STATUSES[item.type] || []).map((s) => `<option value="${s}" ${s === item.status ? 'selected' : ''}>${I18N.t('status.' + s)}</option>`).join('')}
+           </select>`
+        : `<span class="pill status-${item.status}">${I18N.t('status.' + item.status)}</span>`;
       tr.innerHTML = `
         <td><span class="pill type-${item.type}">${I18N.t(TYPE_KEYS[item.type])}</span></td>
         <td>
@@ -141,19 +182,43 @@
           ${item.description ? `<div class="muted">${escapeHtml(item.description)}</div>` : ''}
           ${extra}
         </td>
-        <td><span class="pill status-${item.status}">${I18N.t('status.' + item.status)}</span></td>
+        <td>${statusCell}</td>
         <td>${item.owner_username ? escapeHtml(item.owner_username) : '<span class="muted">' + I18N.t('items.unassigned') + '</span>'}</td>
         <td>${item.due_date ? escapeHtml(item.due_date) + (isOverdue ? ' <span class="overdue-badge">' + I18N.t('items.overdue') + '</span>' : '') : ''}</td>
         <td>
-          ${canEdit ? `<button class="btn small secondary edit-btn" data-id="${item.id}" data-i18n="items.edit"></button>
-          <button class="btn small danger delete-btn" data-id="${item.id}" data-i18n="items.delete"></button>` : ''}
-          <button class="btn small secondary comments-btn" data-id="${item.id}" data-title="${escapeHtml(item.title)}">${I18N.t('items.comments')}</button>
+          <div class="row-actions">
+            ${canEdit ? `<button class="btn small secondary edit-btn" data-id="${item.id}" data-i18n="items.edit"></button>
+            <button class="btn small danger delete-btn" data-id="${item.id}" data-i18n="items.delete"></button>` : ''}
+            <button class="btn small secondary comments-btn" data-id="${item.id}" data-title="${escapeHtml(item.title)}">${I18N.t('items.comments')}</button>
+          </div>
         </td>
       `;
       tbody.appendChild(tr);
     }
     I18N.apply();
     wireRowButtons();
+    wireStatusSelects();
+  }
+
+  // Inline status change: save immediately on select change.
+  function wireStatusSelects() {
+    document.querySelectorAll('#items-tbody .status-select').forEach((sel) => {
+      sel.addEventListener('change', async () => {
+        const itemId = Number(sel.dataset.id);
+        const newStatus = sel.value;
+        sel.disabled = true;
+        try {
+          await API.put('/api/items/' + itemId, { status: newStatus });
+          showToast(I18N.t('common.save'));
+          refreshAfterChange();
+        } catch (err) {
+          showToast(err.message, true);
+          sel.value = sel.dataset.original || sel.value;
+        } finally {
+          sel.disabled = false;
+        }
+      });
+    });
   }
 
   function buildExtraCells(item) {
@@ -540,6 +605,26 @@
   document.getElementById('filter-overdue').addEventListener('change', (e) => {
     state.overdue = e.target.checked;
     loadItems();
+  });
+  document.getElementById('filter-search').addEventListener('input', (e) => {
+    state.search = e.target.value.trim();
+    renderItems(state.lastItems || []);
+  });
+  document.querySelectorAll('.sort-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const col = btn.dataset.sort;
+      if (state.sort === col) {
+        state.sortDir = state.sortDir === 'asc' ? 'desc' : 'asc';
+      } else {
+        state.sort = col;
+        state.sortDir = 'asc';
+      }
+      document.querySelectorAll('.sort-btn').forEach((b) => {
+        b.textContent = I18N.t(b.dataset.sort === 'title' ? 'items.field.title' : 'items.dueDate')
+          + (b.dataset.sort === state.sort ? (state.sortDir === 'asc' ? ' ▲' : ' ▼') : '');
+      });
+      renderItems(state.lastItems || []);
+    });
   });
 
   // --- Export ---

@@ -2,7 +2,8 @@
 (function () {
   if (!requireLogin()) return;
   document.getElementById('header-root').innerHTML = buildHeader('nav.myItems');
-  I18N.load().then(() => wireHeader());
+  document.getElementById('footer-root').innerHTML = buildFooter();
+  I18N.load().then(() => { wireHeader(); wireFooter(); });
 
   const tbody = document.getElementById('my-items-tbody');
 

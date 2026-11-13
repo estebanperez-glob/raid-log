@@ -4,8 +4,9 @@
   'use strict';
 
   if (!requireLogin()) return;
-  buildHeader('admin');
-  wireHeader();
+  document.getElementById('header-root').innerHTML = buildHeader('admin');
+  document.getElementById('footer-root').innerHTML = buildFooter();
+  I18N.load().then(() => { wireHeader(); wireFooter(); });
 
   const state = { users: [], me: null };
 

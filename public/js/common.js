@@ -179,3 +179,43 @@ function wireHeader() {
   I18N.init();
   I18N.apply();
 }
+
+// --- Footer (3 columns: Product / Account / brand) ---
+function buildFooter() {
+  return `
+    <footer class="app-footer">
+      <div class="footer-grid">
+        <div class="footer-col">
+          <h4 data-i18n="footer.product"></h4>
+          <p class="footer-tagline" data-i18n="footer.tagline"></p>
+          <ul>
+            <li><a href="/app.html" data-i18n="nav.projects"></a></li>
+            <li><a href="/my-items.html" data-i18n="nav.myItems"></a></li>
+          </ul>
+        </div>
+        <div class="footer-col">
+          <h4 data-i18n="footer.account"></h4>
+          <ul>
+            <li><a href="/my-items.html" data-i18n="nav.myItems"></a></li>
+            <li><a href="/app.html" data-i18n="nav.projects"></a></li>
+            <li><a href="/admin.html" class="footer-admin-link" data-i18n="nav.admin"></a></li>
+          </ul>
+        </div>
+        <div class="footer-col footer-brand">
+          <span class="footer-logo"><span class="logo-mark">◆</span> RAID Log</span>
+          <p data-i18n="footer.brandLine"></p>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        <span data-i18n="footer.copyright"></span>
+      </div>
+    </footer>`;
+}
+
+function wireFooter() {
+  // Hide the Admin link in the footer for non-admin users.
+  const userRole = localStorage.getItem('oca_role') || 'user';
+  if (!['admin', 'master'].includes(userRole)) {
+    document.querySelectorAll('.app-footer a[href="/admin.html"]').forEach((a) => a.remove());
+  }
+}

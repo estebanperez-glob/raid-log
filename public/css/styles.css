@@ -257,3 +257,70 @@ a.back-link { display: inline-block; margin-bottom: 0.75rem; text-decoration: no
   .container { padding: 1rem 0.75rem 2.5rem; }
   .card { padding: 1rem; }
 }
+
+/* Footer */
+.app-footer {
+  margin-top: 3rem;
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+  padding: 2rem 1.5rem 1rem;
+}
+.footer-grid {
+  display: grid;
+  grid-template-columns: 2fr 1fr 1fr;
+  gap: 2rem;
+  max-width: 1100px;
+  margin: 0 auto;
+}
+.footer-col h4 {
+  margin: 0 0 0.5rem;
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-muted, #888);
+}
+.footer-col ul { list-style: none; padding: 0; margin: 0.5rem 0; }
+.footer-col li { margin: 0.35rem 0; }
+.footer-col a { color: var(--accent, #3c2b8e); text-decoration: none; }
+.footer-col a:hover { text-decoration: underline; }
+.footer-tagline { color: var(--text-muted, #777); font-size: 0.88rem; margin: 0 0 0.75rem; max-width: 34ch; }
+.footer-logo { font-weight: 700; }
+.footer-brand p { color: var(--text-muted, #777); font-size: 0.85rem; margin: 0.5rem 0 0; }
+.footer-bottom {
+  max-width: 1100px;
+  margin: 1.5rem auto 0;
+  padding-top: 1rem;
+  border-top: 1px solid var(--border);
+  text-align: center;
+  color: var(--text-muted, #777);
+  font-size: 0.82rem;
+}
+@media (max-width: 720px) {
+  .footer-grid { grid-template-columns: 1fr; gap: 1.25rem; }
+}
+
+/* Item table: action buttons + inline status select */
+.row-actions { display: flex; gap: 0.4rem; flex-wrap: wrap; align-items: center; }
+.status-select {
+  padding: 0.25rem 0.5rem;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text, #20243a);
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.status-select:disabled { opacity: 0.6; }
+.status-select:focus-visible { outline: 2px solid var(--pink, #FF4FA3); outline-offset: 1px; }
+.sort-btn {
+  background: none;
+  border: none;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  text-transform: inherit;
+  letter-spacing: inherit;
+  cursor: pointer;
+}
+.sort-btn:hover { color: var(--accent, #3c2b8e); }
