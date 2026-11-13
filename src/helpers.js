@@ -48,7 +48,7 @@ async function requireUser(req, res) {
 //   org-reader       -> logged-in user, project visibility 'org' (read-only)
 // Private projects are only visible to owner + members. There is no admin
 // bypass for private projects by design.
-async function requireProjectAccess(req, res, { minRole = 'viewer' } = {}) {
+async function requireProjectAccess(req, res, { minRole = 'org-viewer' } = {}) {
   const user = await getUser(req);
   if (!user) {
     res.status(401).json({ error: 'Login required' });

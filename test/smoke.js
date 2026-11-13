@@ -131,6 +131,10 @@ async function main() {
   const adminCreate = await api('POST', '/api/admin/users', { token: ownerToken, body: { username: 'smoke_admin_created_' + stamp, password: 'adminpass123', role: 'user' } });
   check('admin create user denied for non-master (403)', adminCreate.status === 403);
 
+  // --- Org visibility: a logged-in non-member can view an org project ---
+  const orgView = await api('GET', '/api/projects/' + orgProjectId, { token: memberToken });
+  check('org project viewable by non-member (org-viewer)', orgView.status === 200 && orgView.data.project.my_role === 'org-viewer');
+
   // --- Cleanup ---
   await api('DELETE', '/api/projects/' + orgProjectId, { token: ownerToken });
   const del = await api('DELETE', '/api/projects/' + projectId, { token: ownerToken });
