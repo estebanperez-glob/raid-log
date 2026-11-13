@@ -40,6 +40,7 @@
       `;
       grid.appendChild(card);
     }
+    I18N.apply();
   }
 
   document.getElementById('new-project-btn').addEventListener('click', () => {

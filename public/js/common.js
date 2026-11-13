@@ -112,6 +112,8 @@ function openModal(innerHtml) {
     if (e.target === backdrop) backdrop.remove();
   });
   document.body.appendChild(backdrop);
+  // Modals are injected dynamically — translate their data-i18n labels now.
+  I18N.apply();
   const first = backdrop.querySelector('input, select, textarea, button');
   if (first) first.focus();
   return backdrop;
