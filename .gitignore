@@ -6,3 +6,4 @@ logs/
 .DS_Store
 .neon
 .env.local
+.playwright-mcp/
