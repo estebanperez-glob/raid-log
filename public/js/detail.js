@@ -498,11 +498,9 @@
           <label data-i18n="items.owner"></label>
           <select id="it-owner"><option value="" data-i18n="items.unassigned"></option></select>
         </div>
-        <div>
-          <label data-i18n="items.dueDate"></label>
-          <input id="it-due" type="date" value="${escapeHtml(editing?.due_date || '')}">
-        </div>
       </div>
+      <label data-i18n="items.dueDate"></label>
+      <input id="it-due" type="date" value="${escapeHtml(editing?.due_date || '')}">
       <label data-i18n="items.actionPlan"></label>
       <textarea id="it-action" rows="2">${escapeHtml(editing?.action_plan || '')}</textarea>
       <div id="it-type-fields"></div>
@@ -688,7 +686,7 @@
           <div id="st-members"></div>
           <label data-i18n="projects.addMember"></label>
           <div class="form-row">
-            <div><input id="st-member-username" placeholder="username"></div>
+            <div><input id="st-member-username" data-i18n-placeholder="projects.addMemberPlaceholder"></div>
             <div style="max-width:130px"><select id="st-member-role"><option value="editor">Editor</option><option value="viewer">Viewer</option></select></div>
             <div style="flex:0"><button class="btn small" id="st-add-member">+</button></div>
           </div>
@@ -730,10 +728,12 @@
       });
 
       backdrop.querySelector('#st-add-member')?.addEventListener('click', async () => {
-        const username = backdrop.querySelector('#st-member-username').value.trim();
+        const value = backdrop.querySelector('#st-member-username').value.trim();
         const role = backdrop.querySelector('#st-member-role').value;
+        const looksLikeEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+        const payload = looksLikeEmail ? { email: value, role } : { username: value, role };
         try {
-          await API.post('/api/projects/' + p.id + '/members', { username, role });
+          await API.post('/api/projects/' + p.id + '/members', payload);
           showToast('Member added');
           backdrop.remove();
         } catch (err) {

@@ -5,21 +5,28 @@ const { ah, hashPassword, verifyPassword, getUser, authRateLimit } = require('..
 
 function register(app) {
   app.post('/api/register', authRateLimit, ah(async (req, res) => {
-    const { username, password, security_question, security_answer } = req.body;
+    const { username, password, security_question, security_answer, email } = req.body;
     if (!username || !password) return res.status(400).json({ error: 'Username and password are required' });
     if (username.trim().length < 3) return res.status(400).json({ error: 'Username must be at least 3 characters' });
     if (username.trim().length > 40) return res.status(400).json({ error: 'Username must be at most 40 characters' });
     if (password.length < 8) return res.status(400).json({ error: 'Password must be at least 8 characters' });
     if (password.length > 100) return res.status(400).json({ error: 'Password must be at most 100 characters' });
+    const emailNorm = email ? String(email).trim().toLowerCase() : null;
+    if (emailNorm) {
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailNorm)) return res.status(400).json({ error: 'Invalid email format' });
+      const emailTaken = await db.get('SELECT id FROM users WHERE lower(email) = $1', [emailNorm]);
+      if (emailTaken) return res.status(409).json({ error: 'Email already registered' });
+    }
     const existing = await db.get('SELECT id FROM users WHERE username = $1', [username.trim().toLowerCase()]);
     if (existing) return res.status(409).json({ error: 'Username already taken' });
     const info = await db.run(
-      'INSERT INTO users (username, password_hash, security_question, security_answer_hash) VALUES ($1, $2, $3, $4) RETURNING id',
+      'INSERT INTO users (username, password_hash, security_question, security_answer_hash, email) VALUES ($1, $2, $3, $4, $5) RETURNING id',
       [
         username.trim().toLowerCase(),
         hashPassword(password),
         security_question ? String(security_question).trim() : null,
         security_answer ? hashPassword(String(security_answer).trim().toLowerCase()) : null,
+        emailNorm,
       ]);
     const token = crypto.randomBytes(32).toString('hex');
     await db.run('INSERT INTO sessions (token, user_id) VALUES ($1, $2)', [token, Number(info.lastInsertRowid)]);

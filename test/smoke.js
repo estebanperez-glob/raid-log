@@ -38,15 +38,21 @@ async function main() {
   check('health 200 ok', health.status === 200 && health.data.ok === true);
 
   // --- Register 3 users ---
-  const reg1 = await api('POST', '/api/register', { body: { username: username1, password: 'smokepass1', security_question: 'Q?', security_answer: 'A' } });
+  const reg1 = await api('POST', '/api/register', { body: { username: username1, password: 'smokepass1', security_question: 'Q?', security_answer: 'A', email: username1 + '@smoke.test' } });
   check('register user1 201', reg1.status === 201 && reg1.data.token);
-  const reg2 = await api('POST', '/api/register', { body: { username: username2, password: 'smokepass2x', security_question: 'Q?', security_answer: 'A' } });
+  const reg2 = await api('POST', '/api/register', { body: { username: username2, password: 'smokepass2x', security_question: 'Q?', security_answer: 'A', email: username2 + '@smoke.test' } });
   check('register user2 201', reg2.status === 201 && reg2.data.token);
   const reg3 = await api('POST', '/api/register', { body: { username: username3, password: 'smokepass3x' } });
   check('register user3 201', reg3.status === 201 && reg3.data.token);
   const ownerToken = reg1.data.token;
   const memberToken = reg2.data.token;
   const outsiderToken = reg3.data.token;
+
+  // --- Register email edge cases ---
+  const regDupEmail = await api('POST', '/api/register', { body: { username: username1 + 'x', password: 'smokepass1', email: username1 + '@smoke.test' } });
+  check('register duplicate email 409', regDupEmail.status === 409);
+  const regBadEmail = await api('POST', '/api/register', { body: { username: username1 + 'y', password: 'smokepass1', email: 'not-an-email' } });
+  check('register invalid email 400', regBadEmail.status === 400);
 
   // --- Login ---
   const login = await api('POST', '/api/login', { body: { username: username1, password: 'smokepass1' } });
@@ -67,6 +73,22 @@ async function main() {
   // user2 joins by code
   const join = await api('POST', '/api/join', { token: memberToken, body: { join_code: joinCode } });
   check('join by code 200', join.status === 200 && join.data.project_id === projectId);
+
+  // add member by email (user2 registered with email username1@smoke.test? no — user1 did)
+  const addByEmail = await api('POST', '/api/projects/' + projectId + '/members', { token: ownerToken, body: { email: username1 + '@smoke.test', role: 'viewer' } });
+  check('add member by own email 400', addByEmail.status === 400);
+  const addByUnknownEmail = await api('POST', '/api/projects/' + projectId + '/members', { token: ownerToken, body: { email: 'nobody@smoke.test', role: 'viewer' } });
+  check('add member by unknown email 404', addByUnknownEmail.status === 404);
+  const addBoth = await api('POST', '/api/projects/' + projectId + '/members', { token: ownerToken, body: { username: username2, email: 'x@y.com', role: 'viewer' } });
+  check('add member with both username+email 400', addBoth.status === 400);
+  // user2 already joined by code as editor; adding by email updates role to viewer
+  const addByEmailOk = await api('POST', '/api/projects/' + projectId + '/members', { token: ownerToken, body: { email: username2 + '@smoke.test', role: 'viewer' } });
+  check('add member by email 201 (role updated)', addByEmailOk.status === 201 && addByEmailOk.data.username === username2);
+  const gpAfter = await api('GET', '/api/projects/' + projectId, { token: ownerToken });
+  const member2 = gpAfter.data.members.find((m) => m.username === username2);
+  check('member role updated to viewer', member2 && member2.role === 'viewer');
+  // restore editor role for the rest of the smoke
+  await api('PUT', '/api/projects/' + projectId + '/members/' + member2.user_id, { token: ownerToken, body: { role: 'editor' } });
 
   // user3 cannot see private project
   const hidden = await api('GET', '/api/projects/' + projectId, { token: outsiderToken });

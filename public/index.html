@@ -29,6 +29,7 @@
         <p class="auth-error" id="login-error" role="alert"></p>
         <button class="btn" type="submit" data-i18n="auth.login"></button>
         <p class="muted mt"><a href="#" id="forgot-link" data-i18n="auth.forgot"></a></p>
+        <p class="muted mt"><a href="#" id="join-link" data-i18n="auth.joinLink"></a></p>
       </form>
       <form id="register-form" class="hidden">
         <label for="reg-username" data-i18n="auth.username"></label>
@@ -51,6 +52,16 @@
         <input id="reset-password" type="password">
         <p class="auth-error" id="reset-error" role="alert"></p>
         <button class="btn" id="reset-submit" data-i18n="auth.submit"></button>
+      </div>
+      <div id="join-section" class="hidden">
+        <h3 data-i18n="auth.joinTitle"></h3>
+        <p class="muted" data-i18n="auth.joinHelp"></p>
+        <label for="join-code-input" data-i18n="auth.joinCode"></label>
+        <input id="join-code-input" placeholder="e.g. a1b2c3d4" maxlength="16">
+        <p class="auth-error" id="join-error" role="alert"></p>
+        <button class="btn" id="join-submit" data-i18n="auth.joinSubmit"></button>
+        <p class="muted mt"><a href="#" id="join-back" data-i18n="auth.joinBack"></a></p>
+        <p class="muted mt" id="join-result"></p>
       </div>
     </div>
   </div>

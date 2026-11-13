@@ -42,6 +42,9 @@ CREATE INDEX IF NOT EXISTS idx_sessions_user_id ON sessions(user_id);
 -- Role-based access (Retro Board / OCAssistant style): 'user' < 'admin' < 'master'.
 ALTER TABLE users ADD COLUMN IF NOT EXISTS role TEXT NOT NULL DEFAULT 'user';
 
+-- Email for member invitations by email (unique, nullable for legacy users).
+ALTER TABLE users ADD COLUMN IF NOT EXISTS email TEXT UNIQUE;
+
 -- A project groups one RAID log. visibility: 'private' (owner + invited
 -- members only) or 'org' (any logged-in user can view; members can edit).
 CREATE TABLE IF NOT EXISTS projects (
