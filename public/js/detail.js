@@ -281,16 +281,23 @@
           <textarea id="it-outcome" rows="2">${escapeHtml(editing?.decision_outcome || '')}</textarea>`;
       }
       box.innerHTML = html;
+      // Type-specific fields are injected dynamically — translate their labels now.
+      I18N.apply();
     }
 
-    // Owner options: project members + owner
+    // Owner options: project owner + members (deduplicated by id)
     (async () => {
       try {
         const data = await API.get('/api/projects/' + state.project.id);
         const ownerSel = backdrop.querySelector('#it-owner');
-        const people = [{ id: state.project.owner_id, username: state.project.owner_username || '' }, ...data.members.map((m) => ({ id: m.user_id, username: m.username }))];
+        const seen = new Set();
+        const people = [
+          { id: state.project.owner_id, username: state.project.owner_username },
+          ...data.members.map((m) => ({ id: m.user_id, username: m.username })),
+        ];
         for (const person of people) {
-          if (!person.id) continue;
+          if (!person.id || !person.username || seen.has(person.id)) continue;
+          seen.add(person.id);
           const opt = document.createElement('option');
           opt.value = person.id;
           opt.textContent = person.username;
@@ -305,6 +312,8 @@
       renderTypeFields();
     });
     renderTypeFields();
+
+    backdrop.querySelector('#it-cancel').addEventListener('click', () => backdrop.remove());
 
     backdrop.querySelector('#it-save').addEventListener('click', async () => {
       const saveBtn = backdrop.querySelector('#it-save');

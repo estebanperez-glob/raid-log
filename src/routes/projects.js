@@ -70,11 +70,13 @@ function register(app) {
       `SELECT pm.user_id, pm.role, u.username FROM project_members pm
        JOIN users u ON u.id = pm.user_id WHERE pm.project_id = $1 ORDER BY pm.created_at`,
       [project.id]);
+    const ownerRow = await db.get('SELECT username FROM users WHERE id = $1', [project.owner_id]);
     res.json({
       project: {
         id: project.id, name: project.name, description: project.description,
         visibility: project.visibility, status: project.status,
-        owner_id: project.owner_id, join_code: role === 'owner' ? project.join_code : undefined,
+        owner_id: project.owner_id, owner_username: ownerRow ? ownerRow.username : undefined,
+        join_code: role === 'owner' ? project.join_code : undefined,
         my_role: role, my_user_id: user.id,
       },
       members,
