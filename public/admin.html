@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>RAID Log — Admin</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/css/styles.css">
+  <script>
+    if (localStorage.getItem('oca_theme') === 'dark') {
+      document.documentElement.setAttribute('data-theme', 'dark');
+    }
+  </script>
+</head>
+<body>
+  <div id="header-root"></div>
+  <main class="container" id="main">
+    <div class="row spread mb">
+      <h2 data-i18n="admin.title"></h2>
+      <button class="btn" id="new-user-btn" data-i18n="admin.newUser"></button>
+    </div>
+    <div id="users-grid"></div>
+  </main>
+  <script src="/js/common.js"></script>
+  <script src="/js/admin.js"></script>
+</body>
+</html>

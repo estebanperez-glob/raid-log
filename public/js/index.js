@@ -34,6 +34,7 @@
       const data = await API.post('/api/login', { username, password });
       localStorage.setItem('oca_token', data.token);
       localStorage.setItem('oca_username', data.username);
+      localStorage.setItem('oca_role', data.role || 'user');
       location.href = '/app.html';
     } catch (err) {
       document.getElementById('login-error').textContent = err.message;
@@ -50,6 +51,7 @@
       const data = await API.post('/api/register', { username, password, security_question, security_answer });
       localStorage.setItem('oca_token', data.token);
       localStorage.setItem('oca_username', data.username);
+      localStorage.setItem('oca_role', data.role || 'user');
       location.href = '/app.html';
     } catch (err) {
       document.getElementById('register-error').textContent = err.message;

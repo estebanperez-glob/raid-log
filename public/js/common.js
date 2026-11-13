@@ -146,12 +146,17 @@ function buildHeader(active) {
     { href: '/my-items.html', key: 'nav.myItems' },
   ];
   const username = localStorage.getItem('oca_username') || '';
+  const userRole = localStorage.getItem('oca_role') || 'user';
+  const adminLink = ['admin', 'master'].includes(userRole)
+    ? `<a href="/admin.html" class="${active === 'admin' ? 'active' : ''}" data-i18n="nav.admin"></a>`
+    : '';
   return `
     <a class="skip-link" href="#main">Skip to content</a>
     <header class="app-header">
       <a class="logo" href="/app.html"><span class="logo-mark">◆</span> RAID Log</a>
       <nav class="nav-links" aria-label="Main">
         ${links.map((l) => `<a href="${l.href}" class="${l.key === active ? 'active' : ''}" data-i18n="${l.key}"></a>`).join('')}
+        ${adminLink}
       </nav>
       <div class="header-controls">
         <span class="nav-user">${escapeHtml(username)}</span>
@@ -167,6 +172,7 @@ function wireHeader() {
     try { await API.post('/api/logout'); } catch (e) { /* ignore */ }
     localStorage.removeItem('oca_token');
     localStorage.removeItem('oca_username');
+    localStorage.removeItem('oca_role');
     location.href = '/index.html';
   });
   Theme.init();

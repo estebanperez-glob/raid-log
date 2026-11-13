@@ -127,6 +127,10 @@ async function main() {
   const adminList = await api('GET', '/api/admin/users', { token: ownerToken });
   check('admin users denied for regular user (403)', adminList.status === 403);
 
+  // --- Create user via admin (master only) ---
+  const adminCreate = await api('POST', '/api/admin/users', { token: ownerToken, body: { username: 'smoke_admin_created_' + stamp, password: 'adminpass123', role: 'user' } });
+  check('admin create user denied for non-master (403)', adminCreate.status === 403);
+
   // --- Cleanup ---
   await api('DELETE', '/api/projects/' + orgProjectId, { token: ownerToken });
   const del = await api('DELETE', '/api/projects/' + projectId, { token: ownerToken });

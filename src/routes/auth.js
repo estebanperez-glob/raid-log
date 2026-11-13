@@ -23,19 +23,19 @@ function register(app) {
       ]);
     const token = crypto.randomBytes(32).toString('hex');
     await db.run('INSERT INTO sessions (token, user_id) VALUES ($1, $2)', [token, Number(info.lastInsertRowid)]);
-    res.status(201).json({ token, username: username.trim().toLowerCase() });
+    res.status(201).json({ token, username: username.trim().toLowerCase(), role: 'user' });
   }));
 
   app.post('/api/login', authRateLimit, ah(async (req, res) => {
     const { username, password } = req.body;
     if (!username || !password) return res.status(400).json({ error: 'Username and password are required' });
-    const user = await db.get('SELECT id, password_hash FROM users WHERE username = $1', [username.trim().toLowerCase()]);
+    const user = await db.get('SELECT id, password_hash, role FROM users WHERE username = $1', [username.trim().toLowerCase()]);
     if (!user || !verifyPassword(password, user.password_hash)) {
       return res.status(401).json({ error: 'Invalid username or password' });
     }
     const token = crypto.randomBytes(32).toString('hex');
     await db.run('INSERT INTO sessions (token, user_id) VALUES ($1, $2)', [token, user.id]);
-    res.json({ token, username: username.trim().toLowerCase() });
+    res.json({ token, username: username.trim().toLowerCase(), role: user.role || 'user' });
   }));
 
   app.post('/api/logout', ah(async (req, res) => {

@@ -13,6 +13,29 @@ function register(app) {
     res.json({ users: rows });
   }));
 
+  // Create a user directly (master only) — for onboarding without self-registration.
+  app.post('/api/admin/users', requireRole('master'), ah(async (req, res) => {
+    const { username, password, role, security_question, security_answer } = req.body;
+    if (!username || !password) return res.status(400).json({ error: 'Username and password are required' });
+    if (String(username).trim().length < 3) return res.status(400).json({ error: 'Username must be at least 3 characters' });
+    if (String(username).trim().length > 40) return res.status(400).json({ error: 'Username must be at most 40 characters' });
+    if (String(password).length < 8) return res.status(400).json({ error: 'Password must be at least 8 characters' });
+    if (String(password).length > 100) return res.status(400).json({ error: 'Password must be at most 100 characters' });
+    const userRole = ['user', 'admin'].includes(role) ? role : 'user';
+    const existing = await db.get('SELECT id FROM users WHERE username = $1', [String(username).trim().toLowerCase()]);
+    if (existing) return res.status(409).json({ error: 'Username already taken' });
+    const info = await db.run(
+      'INSERT INTO users (username, password_hash, security_question, security_answer_hash, role) VALUES ($1, $2, $3, $4, $5) RETURNING id',
+      [
+        String(username).trim().toLowerCase(),
+        hashPassword(password),
+        security_question ? String(security_question).trim() : null,
+        security_answer ? hashPassword(String(security_answer).trim().toLowerCase()) : null,
+        userRole,
+      ]);
+    res.status(201).json({ id: Number(info.lastInsertRowid), username: String(username).trim().toLowerCase(), role: userRole });
+  }));
+
   // Change a user's role (master only, cannot demote yourself).
   app.put('/api/admin/users/:id/role', requireRole('master'), ah(async (req, res) => {
     const targetId = Number(req.params.id);
