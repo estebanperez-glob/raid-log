@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>RAID Log — Project</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/css/styles.css">
+  <script>
+    if (localStorage.getItem('oca_theme') === 'dark') {
+      document.documentElement.setAttribute('data-theme', 'dark');
+    }
+  </script>
+</head>
+<body>
+  <div id="header-root"></div>
+  <main class="container" id="main">
+    <a class="back-link" href="/app.html" data-i18n="nav.projects"></a>
+    <div class="row spread mb">
+      <h2 id="project-title" style="margin:0"></h2>
+      <div class="row">
+        <button class="btn secondary" id="settings-btn" data-i18n="projects.settings"></button>
+        <button class="btn" id="add-item-btn" data-i18n="items.add"></button>
+      </div>
+    </div>
+    <p class="muted" id="project-description"></p>
+
+    <section class="card mb" id="dashboard-card">
+      <div class="row spread">
+        <h3 style="margin:0" data-i18n="dash.health"></h3>
+        <a class="btn small secondary" id="export-btn" data-i18n="dash.export"></a>
+      </div>
+      <div class="grid grid-4 mt" id="dashboard-stats"></div>
+    </div>
+
+    <div class="tabs" id="type-tabs">
+      <button data-type="all" class="active" data-i18n="items.tab.all"></button>
+      <button data-type="risk" data-i18n="items.tab.risk"></button>
+      <button data-type="assumption" data-i18n="items.tab.assumption"></button>
+      <button data-type="issue" data-i18n="items.tab.issue"></button>
+      <button data-type="dependency" data-i18n="items.tab.dependency"></button>
+    </div>
+
+    <div class="row mb">
+      <select id="filter-status" style="max-width:180px">
+        <option value="" data-i18n="items.filterAll"></option>
+      </select>
+      <select id="filter-owner" style="max-width:180px">
+        <option value="" data-i18n="items.filterAll"></option>
+        <option value="me" data-i18n="items.filterMine"></option>
+      </select>
+      <label style="display:flex;align-items:center;gap:0.4rem;margin:0;font-weight:400">
+        <input type="checkbox" id="filter-overdue" style="width:auto">
+        <span data-i18n="items.filterOverdue"></span>
+      </label>
+    </div>
+
+    <div class="card">
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th data-i18n="items.type"></th>
+              <th data-i18n="items.field.title"></th>
+              <th data-i18n="items.status"></th>
+              <th data-i18n="items.owner"></th>
+              <th data-i18n="items.dueDate"></th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="items-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+  <script src="/js/common.js"></script>
+  <script src="/js/detail.js"></script>
+</body>
+</html>

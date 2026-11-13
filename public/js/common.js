@@ -1,0 +1,162 @@
+// Common client utilities: API client, theme, i18n, toasts, modals, header.
+const API = {
+  async request(method, url, body) {
+    const token = localStorage.getItem('oca_token');
+    const headers = {};
+    if (token) headers['Authorization'] = 'Bearer ' + token;
+    if (body !== undefined) headers['Content-Type'] = 'application/json';
+    const res = await fetch(url, {
+      method,
+      headers,
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'Request failed (' + res.status + ')');
+    return data;
+  },
+  get: (url) => API.request('GET', url),
+  post: (url, body) => API.request('POST', url, body),
+  put: (url, body) => API.request('PUT', url, body),
+  del: (url) => API.request('DELETE', url),
+};
+
+// --- Theme (light/dark, persisted) ---
+const Theme = {
+  KEY: 'oca_theme',
+  current() { return localStorage.getItem(Theme.KEY) || 'light'; },
+  apply(theme) {
+    document.documentElement.setAttribute('data-theme', theme);
+    const btn = document.querySelector('.theme-toggle');
+    if (btn) btn.textContent = theme === 'dark' ? '☀️' : '🌙';
+  },
+  toggle() {
+    const next = Theme.current() === 'dark' ? 'light' : 'dark';
+    localStorage.setItem(Theme.KEY, next);
+    Theme.apply(next);
+  },
+  init() {
+    Theme.apply(Theme.current());
+    document.querySelector('.theme-toggle')?.addEventListener('click', () => Theme.toggle());
+  },
+};
+
+// --- i18n (ES/EN) ---
+const I18N = {
+  dicts: {},
+  lang: localStorage.getItem('oca_lang') || 'es',
+  t(key) {
+    const dict = I18N.dicts[I18N.lang] || {};
+    return dict[key] || key;
+  },
+  setLang(lang) {
+    I18N.lang = lang;
+    localStorage.setItem('oca_lang', lang);
+    I18N.apply();
+  },
+  apply() {
+    document.querySelectorAll('[data-i18n]').forEach((el) => {
+      el.textContent = I18N.t(el.getAttribute('data-i18n'));
+    });
+    document.querySelectorAll('[data-i18n-placeholder]').forEach((el) => {
+      el.placeholder = I18N.t(el.getAttribute('data-i18n-placeholder'));
+    });
+  },
+  async load() {
+    try {
+      const res = await fetch('/js/i18n.json');
+      I18N.dicts = await res.json();
+    } catch (e) {
+      I18N.dicts = { es: {}, en: {} };
+    }
+    I18N.apply();
+  },
+  init() {
+    const btn = document.querySelector('.lang-toggle');
+    if (btn) {
+      btn.textContent = I18N.lang === 'es' ? 'EN' : 'ES';
+      btn.addEventListener('click', () => {
+        I18N.setLang(I18N.lang === 'es' ? 'en' : 'es');
+        btn.textContent = I18N.lang === 'es' ? 'EN' : 'ES';
+      });
+    }
+  },
+};
+
+// --- HTML escaping (XSS-safe interpolation) ---
+function escapeHtml(s) {
+  return String(s ?? '')
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;');
+}
+
+// --- Toast ---
+function showToast(message, isError) {
+  document.querySelectorAll('.toast').forEach((el) => el.remove());
+  const el = document.createElement('div');
+  el.className = 'toast' + (isError ? ' error' : '');
+  el.setAttribute('role', 'status');
+  el.textContent = message;
+  document.body.appendChild(el);
+  setTimeout(() => el.remove(), 3000);
+}
+
+// --- Modal ---
+function openModal(innerHtml) {
+  const backdrop = document.createElement('div');
+  backdrop.className = 'modal-backdrop';
+  backdrop.innerHTML = '<div class="modal">' + innerHtml + '</div>';
+  backdrop.addEventListener('click', (e) => {
+    if (e.target === backdrop) backdrop.remove();
+  });
+  document.body.appendChild(backdrop);
+  const first = backdrop.querySelector('input, select, textarea, button');
+  if (first) first.focus();
+  return backdrop;
+}
+
+// --- Login guard ---
+function requireLogin() {
+  if (!localStorage.getItem('oca_token')) {
+    location.href = '/index.html';
+    return false;
+  }
+  return true;
+}
+
+// --- Header ---
+function buildHeader(active) {
+  const links = [
+    { href: '/app.html', key: 'nav.projects' },
+    { href: '/my-items.html', key: 'nav.myItems' },
+  ];
+  const username = localStorage.getItem('oca_username') || '';
+  return `
+    <a class="skip-link" href="#main">Skip to content</a>
+    <header class="app-header">
+      <a class="logo" href="/app.html"><span class="logo-mark">◆</span> RAID Log</a>
+      <nav class="nav-links" aria-label="Main">
+        ${links.map((l) => `<a href="${l.href}" class="${l.key === active ? 'active' : ''}" data-i18n="${l.key}"></a>`).join('')}
+      </nav>
+      <div class="header-controls">
+        <span class="nav-user">${username}</span>
+        <button class="header-btn theme-toggle" aria-label="Toggle theme">🌙</button>
+        <button class="header-btn lang-toggle" aria-label="Change language">EN</button>
+        <button class="header-btn logout-btn" data-i18n="nav.logout"></button>
+      </div>
+    </header>`;
+}
+
+function wireHeader() {
+  document.querySelector('.logout-btn')?.addEventListener('click', async () => {
+    try { await API.post('/api/logout'); } catch (e) { /* ignore */ }
+    localStorage.removeItem('oca_token');
+    localStorage.removeItem('oca_username');
+    location.href = '/index.html';
+  });
+  Theme.init();
+  I18N.init();
+  I18N.apply();
+}

@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>RAID Log — Projects</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/css/styles.css">
+  <script>
+    if (localStorage.getItem('oca_theme') === 'dark') {
+      document.documentElement.setAttribute('data-theme', 'dark');
+    }
+  </script>
+</head>
+<body>
+  <div id="header-root"></div>
+  <main class="container" id="main">
+    <div class="row spread mb">
+      <h2 data-i18n="projects.title"></h2>
+      <div class="row">
+        <button class="btn secondary" id="join-btn" data-i18n="projects.join"></button>
+        <button class="btn" id="new-project-btn" data-i18n="projects.new"></button>
+      </div>
+    </div>
+    <div id="projects-grid" class="grid grid-3"></div>
+  </main>
+  <script src="/js/common.js"></script>
+  <script src="/js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>RAID Log — My Items</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/css/styles.css">
+  <script>
+    if (localStorage.getItem('oca_theme') === 'dark') {
+      document.documentElement.setAttribute('data-theme', 'dark');
+    }
+  </script>
+</head>
+<body>
+  <div id="header-root"></div>
+  <main class="container" id="main">
+    <h2 data-i18n="myItems.title"></h2>
+    <div class="card mt">
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th data-i18n="items.type"></th>
+              <th data-i18n="items.field.title"></th>
+              <th data-i18n="items.status"></th>
+              <th data-i18n="items.dueDate"></th>
+            </tr>
+          </thead>
+          <tbody id="my-items-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+  <script src="/js/common.js"></script>
+  <script src="/js/my-items.js"></script>
+</body>
+</html>

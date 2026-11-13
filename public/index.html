@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>RAID Log — Login</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/css/styles.css">
+  <script>
+    if (localStorage.getItem('oca_theme') === 'dark') {
+      document.documentElement.setAttribute('data-theme', 'dark');
+    }
+  </script>
+</head>
+<body>
+  <div class="auth-wrap">
+    <h1 class="auth-title"><span style="color:#FF4FA3">◆</span> RAID Log</h1>
+    <p class="auth-sub" data-i18n="auth.subtitle"></p>
+    <div class="card">
+      <div class="tabs" role="tablist">
+        <button id="login-tab" class="active" data-i18n="auth.loginTab"></button>
+        <button id="register-tab" data-i18n="auth.registerTab"></button>
+      </div>
+      <form id="login-form">
+        <label for="login-username" data-i18n="auth.username"></label>
+        <input id="login-username" autocomplete="username" required>
+        <label for="login-password" data-i18n="auth.password"></label>
+        <input id="login-password" type="password" autocomplete="current-password">
+        <p class="auth-error" id="login-error" role="alert"></p>
+        <button class="btn" type="submit" data-i18n="auth.login"></button>
+        <p class="muted mt"><a href="#" id="forgot-link" data-i18n="auth.forgot"></a></p>
+      </form>
+      <form id="register-form" class="hidden">
+        <label for="reg-username" data-i18n="auth.username"></label>
+        <input id="reg-username" autocomplete="username">
+        <label for="reg-password" data-i18n="auth.password"></label>
+        <input id="reg-password" type="password" autocomplete="new-password">
+        <label for="reg-question" data-i18n="auth.securityQuestion"></label>
+        <input id="reg-question">
+        <label for="reg-answer" data-i18n="auth.securityAnswer"></label>
+        <input id="reg-answer">
+        <p class="auth-error" id="register-error" role="alert"></p>
+        <button class="btn" type="submit" data-i18n="auth.register"></button>
+      </form>
+      <div id="reset-section" class="hidden">
+        <h3 data-i18n="auth.resetTitle"></h3>
+        <p id="reset-question" class="muted"></p>
+        <label for="reset-answer" data-i18n="auth.securityAnswer"></label>
+        <input id="reset-answer">
+        <label for="reset-password" data-i18n="auth.newPassword"></label>
+        <input id="reset-password" type="password">
+        <p class="auth-error" id="reset-error" role="alert"></p>
+        <button class="btn" id="reset-submit" data-i18n="auth.submit"></button>
+      </div>
+    </div>
+  </div>
+  <script src="/js/common.js"></script>
+  <script src="/js/index.js"></script>
+</body>
+</html>

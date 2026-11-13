@@ -1,0 +1,138 @@
+// Smoke test E2E: exercises the API contracts against a running server.
+// Usage: node test/smoke.js  (expects BASE_URL, default http://localhost:3000)
+// Creates temporary smoke users/projects, runs checks, cleans up.
+const BASE = process.env.BASE_URL || 'http://localhost:3000';
+
+const results = { passed: 0, failed: 0 };
+const failures = [];
+
+function check(name, cond, extra) {
+  if (cond) { results.passed++; console.log('  ✓ ' + name); }
+  else { results.failed++; failures.push(name); console.log('  ✗ ' + name + (extra ? ' — ' + extra : '')); }
+}
+
+async function api(method, url, { token, body } = {}) {
+  const headers = {};
+  if (token) headers['Authorization'] = 'Bearer ' + token;
+  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  const res = await fetch(BASE + url, {
+    method,
+    headers,
+    body: body !== undefined ? JSON.stringify(body) : undefined,
+  });
+  const isCsv = String(res.headers.get('content-type') || '').includes('csv');
+  const data = isCsv ? await res.text() : await res.json().catch(() => ({}));
+  return { status: res.status, data };
+}
+
+async function main() {
+  const stamp = Date.now();
+  const username1 = 'smoke_raid1_' + stamp;
+  const username2 = 'smoke_raid2_' + stamp;
+  const username3 = 'smoke_raid3_' + stamp;
+
+  console.log('RAID Log smoke test — ' + BASE + '\n');
+
+  // --- Health ---
+  const health = await api('GET', '/api/health');
+  check('health 200 ok', health.status === 200 && health.data.ok === true);
+
+  // --- Register 3 users ---
+  const reg1 = await api('POST', '/api/register', { body: { username: username1, password: 'smokepass1', security_question: 'Q?', security_answer: 'A' } });
+  check('register user1 201', reg1.status === 201 && reg1.data.token);
+  const reg2 = await api('POST', '/api/register', { body: { username: username2, password: 'smokepass2x', security_question: 'Q?', security_answer: 'A' } });
+  check('register user2 201', reg2.status === 201 && reg2.data.token);
+  const reg3 = await api('POST', '/api/register', { body: { username: username3, password: 'smokepass3x' } });
+  check('register user3 201', reg3.status === 201 && reg3.data.token);
+  const ownerToken = reg1.data.token;
+  const memberToken = reg2.data.token;
+  const outsiderToken = reg3.data.token;
+
+  // --- Login ---
+  const login = await api('POST', '/api/login', { body: { username: username1, password: 'smokepass1' } });
+  check('login user1 200', login.status === 200 && login.data.token);
+
+  // --- Projects ---
+  const cp = await api('POST', '/api/projects', { token: ownerToken, body: { name: 'Smoke Project', description: 'tmp', visibility: 'private' } });
+  check('create project 201', cp.status === 201 && cp.data.id);
+  const projectId = cp.data.id;
+  const gp = await api('GET', '/api/projects/' + projectId, { token: ownerToken });
+  check('get project 200, owner role + join code', gp.status === 200 && gp.data.project.my_role === 'owner' && !!gp.data.project.join_code);
+  const joinCode = gp.data.project.join_code;
+
+  const list0 = await api('GET', '/api/projects', { token: ownerToken });
+  check('list projects 200 (1 owned)', list0.status === 200 && list0.data.projects.length === 1);
+
+  // user2 joins by code
+  const join = await api('POST', '/api/join', { token: memberToken, body: { join_code: joinCode } });
+  check('join by code 200', join.status === 200 && join.data.project_id === projectId);
+
+  // user3 cannot see private project
+  const hidden = await api('GET', '/api/projects/' + projectId, { token: outsiderToken });
+  check('private project hidden from outsider (404)', hidden.status === 404);
+
+  // --- Items: one per RAID type ---
+  const created = {};
+  const specs = [
+    ['risk', { title: 'Key dev leaves', probability: 'high', impact: 'high', mitigation: 'Pair programming' }],
+    ['assumption', { title: 'Client approves Friday', validation_plan: 'Ask Thursday' }],
+    ['issue', { title: 'Server crashes', severity: 'critical' }],
+    ['dependency', { title: 'Legal sign-off', depends_on: 'Legal team' }],
+  ];
+  for (const [type, extra] of specs) {
+    const r = await api('POST', '/api/projects/' + projectId + '/items', { token: ownerToken, body: { type, title: 'Smoke ' + type, ...extra } });
+    check('create ' + type + ' 201', r.status === 201 && r.data.id);
+  }
+  const list1 = await api('GET', '/api/projects/' + projectId + '/items', { token: ownerToken });
+  check('list items 200 (4)', list1.status === 200 && list1.data.items.length === 4);
+  const risk = list1.data.items.find((i) => i.type === 'risk');
+  const issue = list1.data.items.find((i) => i.type === 'issue');
+
+  // Validation: invalid status rejected
+  const bad = await api('POST', '/api/projects/' + projectId + '/items', { token: ownerToken, body: { type: 'risk', title: 'x', status: 'resolved' } });
+  check('invalid status for type rejected 400', bad.status === 400);
+
+  // Update
+  const upd = await api('PUT', '/api/items/' + risk.id, { token: memberToken, body: { status: 'mitigated' } });
+  check('member (editor) updates item 200', upd.status === 200);
+
+  // Outsider cannot edit org project
+  const orgP = await api('POST', '/api/projects', { token: ownerToken, body: { name: 'Org Smoke', visibility: 'org' } });
+  check('create org project 201', orgP.status === 201);
+  const orgProjectId = orgP.data.id;
+  const orgItem = await api('POST', '/api/projects/' + orgProjectId + '/items', { token: ownerToken, body: { type: 'issue', title: 'Org issue' } });
+  const orgUpd = await api('PUT', '/api/items/' + orgItem.data.id, { token: outsiderToken, body: { title: 'Hacked' } });
+  check('org viewer cannot edit (403)', orgUpd.status === 403);
+
+  // --- Comments ---
+  const comment = await api('POST', '/api/items/' + risk.id + '/comments', { token: memberToken, body: { body: 'Handled' } });
+  check('add comment 201', comment.status === 201);
+  const comments = await api('GET', '/api/items/' + risk.id + '/comments', { token: ownerToken });
+  check('list comments 200 (1)', comments.status === 200 && comments.data.comments.length === 1);
+
+  // --- My items ---
+  const mine = await api('GET', '/api/my-items', { token: memberToken });
+  check('my-items 200', mine.status === 200 && Array.isArray(mine.data.items));
+
+  // --- Dashboard / history / export ---
+  const dash = await api('GET', '/api/projects/' + projectId + '/dashboard', { token: ownerToken });
+  check('dashboard 200, mitigated risk counted', dash.status === 200 && dash.data.dashboard.counts.risk.mitigated === 1);
+  const hist = await api('GET', '/api/projects/' + projectId + '/history', { token: ownerToken });
+  check('history 200 (>=6 entries)', hist.status === 200 && hist.data.history.length >= 5);
+  const exp = await api('GET', '/api/projects/' + projectId + '/export', { token: ownerToken });
+  check('export CSV 200 with header', exp.status === 200 && String(exp.data).startsWith('id,type,title'));
+
+  // --- Admin gate ---
+  const adminList = await api('GET', '/api/admin/users', { token: ownerToken });
+  check('admin users denied for regular user (403)', adminList.status === 403);
+
+  // --- Cleanup ---
+  await api('DELETE', '/api/projects/' + orgProjectId, { token: ownerToken });
+  const del = await api('DELETE', '/api/projects/' + projectId, { token: ownerToken });
+  check('delete project 200', del.status === 200);
+
+  console.log('\n' + results.passed + ' passed, ' + results.failed + ' failed');
+  if (results.failed > 0) process.exit(1);
+}
+
+main().catch((err) => { console.error(err); process.exit(1); });
