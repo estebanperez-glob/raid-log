@@ -127,6 +127,22 @@ async function main() {
   const adminList = await api('GET', '/api/admin/users', { token: ownerToken });
   check('admin users denied for regular user (403)', adminList.status === 403);
 
+  // --- Bulk update ---
+  const bulkIds = list1.data.items.map((i) => i.id);
+  const bulk = await api('POST', '/api/projects/' + projectId + '/items/bulk', { token: ownerToken, body: { ids: bulkIds, due_date: '2026-12-31' } });
+  check('bulk update due_date 200 (4 updated)', bulk.status === 200 && bulk.data.updated === 4);
+  const bulkStatus = await api('POST', '/api/projects/' + projectId + '/items/bulk', { token: ownerToken, body: { ids: bulkIds, status: 'closed' } });
+  // 'closed' is valid for all 4 types -> all updated
+  check('bulk update status closed 200 (4)', bulkStatus.status === 200 && bulkStatus.data.updated === 4);
+  const bulkBad = await api('POST', '/api/projects/' + projectId + '/items/bulk', { token: ownerToken, body: { ids: bulkIds } });
+  check('bulk update without fields 400', bulkBad.status === 400);
+  const bulkEmpty = await api('POST', '/api/projects/' + projectId + '/items/bulk', { token: ownerToken, body: { ids: [] } });
+  check('bulk update empty ids 400', bulkEmpty.status === 400);
+  const bulkForeign = await api('POST', '/api/projects/' + orgProjectId + '/items/bulk', { token: memberToken, body: { ids: bulkIds, status: 'closed' } });
+  check('bulk update foreign project 404', bulkForeign.status === 404 || bulkForeign.status === 403);
+  const bulkViewer = await api('POST', '/api/projects/' + orgProjectId + '/items/bulk', { token: outsiderToken, body: { ids: [orgItem.data.id], status: 'closed' } });
+  check('bulk update denied for org-viewer (403)', bulkViewer.status === 403);
+
   // --- Create user via admin (master only) ---
   const adminCreate = await api('POST', '/api/admin/users', { token: ownerToken, body: { username: 'smoke_admin_created_' + stamp, password: 'adminpass123', role: 'user' } });
   check('admin create user denied for non-master (403)', adminCreate.status === 403);

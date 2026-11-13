@@ -29,6 +29,7 @@
       <div class="row spread">
         <h3 style="margin:0" data-i18n="dash.health"></h3>
         <a class="btn small secondary" id="export-btn" data-i18n="dash.export"></a>
+        <a class="btn small secondary" id="export-excel-btn" data-i18n="dash.exportExcel"></a>
       </div>
       <div class="grid grid-4 mt" id="dashboard-stats"></div>
     </section>
@@ -57,11 +58,27 @@
       <span class="muted" id="items-count" style="margin-left:auto"></span>
     </div>
 
-    <div class="card">
+    <div class="row spread mb">
+      <div class="row" id="saved-views-row">
+        <select id="saved-views" style="max-width:220px">
+          <option value="" data-i18n="items.savedViews"></option>
+        </select>
+        <button class="btn secondary small" id="save-view-btn" data-i18n="items.saveView"></button>
+        <button class="btn danger small hidden" id="delete-view-btn" data-i18n="common.delete"></button>
+        <button class="btn danger small" id="clear-filters-btn" data-i18n="items.clearFilters"></button>
+      </div>
+      <div class="row">
+        <button class="btn secondary small" id="view-table-btn" data-i18n="items.viewTable"></button>
+        <button class="btn secondary small" id="view-kanban-btn" data-i18n="items.viewKanban"></button>
+      </div>
+    </div>
+
+    <div class="card" id="table-card">
       <div class="table-scroll">
         <table>
           <thead>
             <tr>
+              <th class="col-check"><input type="checkbox" id="check-all" style="width:auto" aria-label="Select all"></th>
               <th data-i18n="items.type"></th>
               <th><button class="sort-btn" data-sort="title" data-i18n="items.field.title"></button></th>
               <th data-i18n="items.status"></th>
@@ -73,6 +90,17 @@
           <tbody id="items-tbody"></tbody>
         </table>
       </div>
+    </div>
+
+    <div id="kanban-board" class="kanban hidden"></div>
+
+    <div id="bulk-bar" class="bulk-bar hidden">
+      <span id="bulk-count"></span>
+      <select id="bulk-status" style="max-width:170px"></select>
+      <input type="date" id="bulk-due" style="max-width:170px">
+      <select id="bulk-owner" style="max-width:170px"></select>
+      <button class="btn small" id="bulk-apply">Aplicar</button>
+      <button class="btn secondary small" id="bulk-clear">✕</button>
     </div>
   </main>
   <div id="footer-root"></div>

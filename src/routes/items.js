@@ -191,6 +191,65 @@ function register(app) {
     res.json({ ok: true });
   }));
 
+  // Bulk update: apply the same field(s) to many items at once.
+  // Body: { ids: number[], status?, due_date?, owner_id? } — at least one field.
+  app.post('/api/projects/:projectId/items/bulk', ah(async (req, res) => {
+    const access = await requireProjectAccess(req, res, { minRole: 'editor' });
+    if (!access) return;
+    const { user, project } = access;
+    const ids = Array.isArray(req.body.ids) ? [...new Set(req.body.ids.map(Number).filter((n) => Number.isInteger(n) && n > 0))] : [];
+    if (!ids.length) return res.status(400).json({ error: 'At least one item id is required' });
+    if (ids.length > 200) return res.status(400).json({ error: 'At most 200 items per bulk update' });
+
+    // Validate each provided field. Status is type-specific, so it is checked
+    // per item below (each item is validated against its own type).
+    const updates = {};
+    if (req.body.due_date !== undefined) {
+      const due = String(req.body.due_date ?? '').trim();
+      if (due && !/^\d{4}-\d{2}-\d{2}$/.test(due)) return res.status(400).json({ error: 'Invalid due date (expected YYYY-MM-DD)' });
+      updates.due_date = due || null;
+    }
+    if (req.body.owner_id !== undefined) {
+      if (req.body.owner_id === null) updates.owner_id = null;
+      else {
+        const ownerId = Number(req.body.owner_id);
+        if (!Number.isInteger(ownerId) || ownerId <= 0) return res.status(400).json({ error: 'Invalid owner id' });
+        const owner = await db.get('SELECT id FROM users WHERE id = $1', [ownerId]);
+        if (!owner) return res.status(400).json({ error: 'Owner user not found' });
+        updates.owner_id = ownerId;
+      }
+    }
+    if (req.body.status !== undefined) updates.status = req.body.status;
+    if (!Object.keys(updates).length) return res.status(400).json({ error: 'Nothing to update' });
+
+    // Load target items (must belong to this project).
+    const placeholders = ids.map((_, i) => `$${i + 2}`).join(', ');
+    const targets = await db.all(
+      `SELECT id, type, title FROM raid_items WHERE project_id = $1 AND id IN (${placeholders})`,
+      [project.id, ...ids]);
+    if (!targets.length) return res.status(404).json({ error: 'No matching items in this project' });
+
+    let updated = 0;
+    for (const target of targets) {
+      const fields = { ...updates };
+      // Status is type-specific: skip items whose type does not accept it.
+      if (fields.status !== undefined && !(STATUSES[target.type] || []).includes(fields.status)) {
+        delete fields.status;
+      }
+      if (!Object.keys(fields).length) continue;
+      const sets = [];
+      const params = [];
+      for (const [key, value] of Object.entries(fields)) {
+        sets.push(`${key} = $${params.push(value)}`);
+      }
+      sets.push(`updated_at = to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')`);
+      await db.run(`UPDATE raid_items SET ${sets.join(', ')} WHERE id = $${params.push(target.id)}`, params);
+      await logAudit(project.id, user.id, 'update', 'item', target.id, `Bulk updated ${target.type} "${target.title}"`);
+      updated++;
+    }
+    res.json({ ok: true, updated });
+  }));
+
   app.delete('/api/items/:id', ah(async (req, res) => {
     const user = await requireUser(req, res);
     if (!user) return;

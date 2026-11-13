@@ -19,6 +19,7 @@
     project: null,
     myRole: 'viewer',
     members: [],
+    ownerOptions: [],
   };
 
   const TYPE_KEYS = { risk: 'type.risk', assumption: 'type.assumption', issue: 'type.issue', dependency: 'type.dependency' };
@@ -56,6 +57,12 @@
       state.myRole = data.project.my_role;
       document.getElementById('project-title').textContent = data.project.name;
       document.getElementById('project-description').textContent = data.project.description || '';
+      // Owner options for inline selects: owner + members (deduplicated).
+      const seen = new Set();
+      state.ownerOptions = [
+        { id: data.project.owner_id, username: data.project.owner_username },
+        ...data.members.map((m) => ({ id: m.user_id, username: m.username })),
+      ].filter((p) => p.id && p.username && !seen.has(p.id) && seen.add(p.id));
       loadDashboard();
       loadHistory();
     } catch (err) {
@@ -119,6 +126,7 @@
       const data = await API.get(itemUrl());
       state.lastItems = data.items;
       renderItems(data.items);
+      renderKanban(data.items);
     } catch (err) {
       showToast(err.message, true);
     }
@@ -160,7 +168,7 @@
     const shown = visibleItems(items);
     updateItemsCount();
     if (!shown.length) {
-      tbody.innerHTML = '<tr><td colspan="6" class="empty-state" data-i18n="items.empty"></td></tr>';
+      tbody.innerHTML = '<tr><td colspan="7" class="empty-state" data-i18n="items.empty"></td></tr>';
       I18N.apply();
       return;
     }
@@ -175,7 +183,14 @@
              ${(STATUSES[item.type] || []).map((s) => `<option value="${s}" ${s === item.status ? 'selected' : ''}>${I18N.t('status.' + s)}</option>`).join('')}
            </select>`
         : `<span class="pill status-${item.status}">${I18N.t('status.' + item.status)}</span>`;
+      const ownerCell = canEdit
+        ? `<select class="owner-select" data-id="${item.id}" aria-label="${I18N.t('items.owner')}">
+             <option value="" ${!item.owner_id ? 'selected' : ''}>${I18N.t('items.unassigned')}</option>
+             ${state.ownerOptions.map((p) => `<option value="${p.id}" ${item.owner_id === p.id ? 'selected' : ''}>${escapeHtml(p.username)}</option>`).join('')}
+           </select>`
+        : (item.owner_username ? escapeHtml(item.owner_username) : '<span class="muted">' + I18N.t('items.unassigned') + '</span>');
       tr.innerHTML = `
+        <td class="col-check">${canEdit ? `<input type="checkbox" class="row-check" data-id="${item.id}" style="width:auto">` : ''}</td>
         <td><span class="pill type-${item.type}">${I18N.t(TYPE_KEYS[item.type])}</span></td>
         <td>
           <strong>${escapeHtml(item.title)}</strong>
@@ -183,12 +198,12 @@
           ${extra}
         </td>
         <td>${statusCell}</td>
-        <td>${item.owner_username ? escapeHtml(item.owner_username) : '<span class="muted">' + I18N.t('items.unassigned') + '</span>'}</td>
+        <td>${ownerCell}</td>
         <td>${item.due_date ? escapeHtml(item.due_date) + (isOverdue ? ' <span class="overdue-badge">' + I18N.t('items.overdue') + '</span>' : '') : ''}</td>
         <td>
           <div class="row-actions">
             ${canEdit ? `<button class="btn small secondary edit-btn" data-id="${item.id}" data-i18n="items.edit"></button>
-            <button class="btn small danger delete-btn" data-id="${item.id}" data-i18n="items.delete"></button>` : ''}
+            <button class="btn small danger delete-btn" data-id="${item.id}">✕</button>` : ''}
             <button class="btn small secondary comments-btn" data-id="${item.id}" data-title="${escapeHtml(item.title)}">${I18N.t('items.comments')}</button>
           </div>
         </td>
@@ -198,6 +213,8 @@
     I18N.apply();
     wireRowButtons();
     wireStatusSelects();
+    wireOwnerSelects();
+    wireRowChecks();
   }
 
   // Inline status change: save immediately on select change.
@@ -216,6 +233,184 @@
           sel.value = sel.dataset.original || sel.value;
         } finally {
           sel.disabled = false;
+        }
+      });
+    });
+  }
+
+  // Inline owner change: save immediately on select change.
+  function wireOwnerSelects() {
+    document.querySelectorAll('#items-tbody .owner-select').forEach((sel) => {
+      sel.addEventListener('change', async () => {
+        const itemId = Number(sel.dataset.id);
+        const ownerId = sel.value === '' ? null : Number(sel.value);
+        sel.disabled = true;
+        try {
+          await API.put('/api/items/' + itemId, { owner_id: ownerId });
+          showToast(I18N.t('common.save'));
+          refreshAfterChange();
+        } catch (err) {
+          showToast(err.message, true);
+        } finally {
+          sel.disabled = false;
+        }
+      });
+    });
+  }
+
+  // --- Row selection + bulk actions ---
+  function selectedIds() {
+    return [...document.querySelectorAll('#items-tbody .row-check:checked')].map((c) => Number(c.dataset.id));
+  }
+
+  function updateBulkBar() {
+    const bar = document.getElementById('bulk-bar');
+    if (!bar) return;
+    const ids = selectedIds();
+    bar.classList.toggle('hidden', !ids.length);
+    if (ids.length) {
+      document.getElementById('bulk-count').textContent = I18N.t('items.bulkSelected').replace('{n}', String(ids.length));
+    }
+  }
+
+  function wireRowChecks() {
+    document.querySelectorAll('#items-tbody .row-check').forEach((chk) => {
+      chk.addEventListener('change', () => {
+        updateBulkBar();
+      });
+    });
+    const all = document.getElementById('check-all');
+    if (all) {
+      all.checked = false;
+      all.addEventListener('change', () => {
+        document.querySelectorAll('#items-tbody .row-check').forEach((cb) => { cb.checked = all.checked; });
+        updateBulkBar();
+      });
+    }
+  }
+
+  async function applyBulk(fields) {
+    const ids = selectedIds();
+    if (!ids.length) return;
+    try {
+      const res = await API.post('/api/projects/' + projectId + '/items/bulk', { ids, ...fields });
+      showToast(I18N.t('items.bulkDone').replace('{n}', String(res.updated)));
+      // Clear selection so the bar hides and checks don't go stale.
+      document.getElementById('check-all').checked = false;
+      refreshAfterChange();
+    } catch (err) {
+      showToast(err.message, true);
+    }
+  }
+
+  // --- Bulk bar: status / due date / owner applied to all selected items ---
+  function populateBulkBar() {
+    const statusSel = document.getElementById('bulk-status');
+    const ownerSel = document.getElementById('bulk-owner');
+    if (!statusSel || statusSel.options.length) return;
+    statusSel.innerHTML = `<option value="">${I18N.t('items.bulkNoChange')}</option>`
+      + [...new Set(Object.values(STATUSES).flat())].map((s) => `<option value="${s}">${I18N.t('status.' + s)}</option>`).join('');
+    ownerSel.innerHTML = `<option value="">${I18N.t('items.bulkNoChange')}</option>`
+      + `<option value="none">${I18N.t('items.unassigned')}</option>`
+      + state.ownerOptions.map((p) => `<option value="${p.id}">${escapeHtml(p.username)}</option>`).join('');
+  }
+
+  function wireBulkBar() {
+    const apply = document.getElementById('bulk-apply');
+    if (!apply) return;
+    apply.addEventListener('click', () => {
+      const fields = {};
+      const status = document.getElementById('bulk-status').value;
+      const due = document.getElementById('bulk-due').value;
+      const owner = document.getElementById('bulk-owner').value;
+      if (status) fields.status = status;
+      if (due) fields.due_date = due;
+      if (owner) fields.owner_id = owner === 'none' ? null : Number(owner);
+      if (!Object.keys(fields).length) {
+        showToast(I18N.t('items.bulkNothing'), true);
+        return;
+      }
+      applyBulk(fields);
+    });
+    document.getElementById('bulk-clear').addEventListener('click', () => {
+      document.querySelectorAll('#items-tbody .row-check').forEach((cb) => { cb.checked = false; });
+      document.getElementById('check-all').checked = false;
+      updateBulkBar();
+    });
+  }
+
+  // --- Kanban view ---
+  // Columns: statuses of the active type tab; generic columns for 'all'.
+  function kanbanColumns() {
+    if (state.type !== 'all') return STATUSES[state.type] || [];
+    return ['open', 'in-progress', 'waiting', 'closed'];
+  }
+
+  function renderKanban(items) {
+    const boardEl = document.getElementById('kanban-board');
+    if (!boardEl) return;
+    const canEdit = ['owner', 'editor'].includes(state.myRole);
+    const shown = visibleItems(items);
+    const cols = kanbanColumns();
+    boardEl.innerHTML = '';
+    for (const status of cols) {
+      const colEl = document.createElement('div');
+      colEl.className = 'kanban-col';
+      const cards = shown.filter((i) => i.status === status);
+      colEl.innerHTML = `
+        <div class="kanban-col-head">
+          <span class="pill status-${status}">${I18N.t('status.' + status)}</span>
+          <span class="muted">${cards.length}</span>
+        </div>
+        <div class="kanban-cards" data-status="${status}">
+          ${cards.map((item) => `
+            <div class="kanban-card" draggable="${canEdit}" data-id="${item.id}">
+              <div class="kanban-card-title">${escapeHtml(item.title)}</div>
+              <div class="kanban-card-meta">
+                <span class="pill type-${item.type}">${I18N.t(TYPE_KEYS[item.type])}</span>
+                ${item.due_date ? `<span class="muted">${escapeHtml(item.due_date)}</span>` : ''}
+                ${item.owner_username ? `<span class="muted">👤 ${escapeHtml(item.owner_username)}</span>` : ''}
+              </div>
+            </div>`).join('')}
+        </div>`;
+      boardEl.appendChild(colEl);
+    }
+    wireKanbanDnD(canEdit);
+  }
+
+  // Drag & drop: moving a card to another column changes its status.
+  function wireKanbanDnD(canEdit) {
+    if (!canEdit) return;
+    const boardEl = document.getElementById('kanban-board');
+    let draggedId = null;
+    boardEl.querySelectorAll('.kanban-card[draggable="true"]').forEach((card) => {
+      card.addEventListener('dragstart', () => {
+        draggedId = Number(card.dataset.id);
+        card.classList.add('dragging');
+      });
+      card.addEventListener('dragend', () => {
+        draggedId = null;
+        card.classList.remove('dragging');
+      });
+    });
+    boardEl.querySelectorAll('.kanban-cards').forEach((lane) => {
+      lane.addEventListener('dragover', (e) => { e.preventDefault(); lane.classList.add('drag-over'); });
+      lane.addEventListener('dragleave', () => { lane.classList.remove('drag-over'); });
+      lane.addEventListener('drop', async (e) => {
+        e.preventDefault();
+        lane.classList.remove('drag-over');
+        if (!draggedId) return;
+        const itemId = draggedId;
+        draggedId = null;
+        const newStatus = lane.dataset.status;
+        const item = (state.lastItems || []).find((i) => i.id === itemId);
+        if (!item || item.status === newStatus) return;
+        try {
+          await API.put('/api/items/' + itemId, { status: newStatus });
+          showToast(I18N.t('common.save'));
+          refreshAfterChange();
+        } catch (err) {
+          showToast(err.message, true);
         }
       });
     });
@@ -609,6 +804,7 @@
   document.getElementById('filter-search').addEventListener('input', (e) => {
     state.search = e.target.value.trim();
     renderItems(state.lastItems || []);
+    renderKanban(state.lastItems || []);
   });
   document.querySelectorAll('.sort-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -624,10 +820,109 @@
           + (b.dataset.sort === state.sort ? (state.sortDir === 'asc' ? ' ▲' : ' ▼') : '');
       });
       renderItems(state.lastItems || []);
+      renderKanban(state.lastItems || []);
     });
   });
 
+  // --- View toggle: table / kanban ---
+  function setView(view) {
+    const tableCard = document.getElementById('table-card');
+    const board = document.getElementById('kanban-board');
+    const isKanban = view === 'kanban';
+    tableCard.classList.toggle('hidden', isKanban);
+    board.classList.toggle('hidden', !isKanban);
+    document.getElementById('view-table-btn').classList.toggle('active', !isKanban);
+    document.getElementById('view-kanban-btn').classList.toggle('active', isKanban);
+    localStorage.setItem('raid_view', view);
+  }
+  document.getElementById('view-table-btn').addEventListener('click', () => setView('table'));
+  document.getElementById('view-kanban-btn').addEventListener('click', () => setView('kanban'));
+
+  // --- Saved views (localStorage, per project) ---
+  const SAVED_VIEWS_KEY = 'raid_saved_views';
+  function loadSavedViews() {
+    try { return JSON.parse(localStorage.getItem(SAVED_VIEWS_KEY) || '{}'); }
+    catch (e) { return {}; }
+  }
+  function currentFilters() {
+    return {
+      type: state.type,
+      status: state.status,
+      owner: state.owner,
+      overdue: state.overdue,
+      search: state.search,
+    };
+  }
+  function applyFilters(f) {
+    state.type = f.type || 'all';
+    state.status = f.status || '';
+    state.owner = f.owner || '';
+    state.overdue = Boolean(f.overdue);
+    state.search = f.search || '';
+    document.getElementById('filter-status').value = state.status;
+    document.getElementById('filter-owner').value = state.owner;
+    document.getElementById('filter-overdue').checked = state.overdue;
+    document.getElementById('filter-search').value = state.search;
+    document.querySelectorAll('#type-tabs button').forEach((b) => {
+      b.classList.toggle('active', b.dataset.type === state.type);
+    });
+    loadItems();
+  }
+  function refreshSavedViewsUI() {
+    const sel = document.getElementById('saved-views');
+    const views = loadSavedViews()[projectId] || {};
+    sel.innerHTML = `<option value="" data-i18n="items.savedViews"></option>`
+      + Object.keys(views).map((name) => `<option value="${escapeHtml(name)}">${escapeHtml(name)}</option>`).join('');
+    I18N.apply();
+  }
+  function wireSavedViews() {
+    const sel = document.getElementById('saved-views');
+    const saveBtn = document.getElementById('save-view-btn');
+    const delBtn = document.getElementById('delete-view-btn');
+    const clearBtn = document.getElementById('clear-filters-btn');
+    sel.addEventListener('change', () => {
+      const name = sel.value;
+      delBtn.classList.toggle('hidden', !name);
+      if (!name) return;
+      const view = (loadSavedViews()[projectId] || {})[name];
+      if (view) applyFilters(view);
+    });
+    saveBtn.addEventListener('click', () => {
+      const name = prompt(I18N.t('items.saveViewPrompt'));
+      if (!name || !name.trim()) return;
+      const all = loadSavedViews();
+      all[projectId] = all[projectId] || {};
+      all[projectId][name.trim()] = currentFilters();
+      localStorage.setItem(SAVED_VIEWS_KEY, JSON.stringify(all));
+      refreshSavedViewsUI();
+      sel.value = name;
+      showToast(I18N.t('common.save'));
+    });
+    delBtn.addEventListener('click', () => {
+      const name = sel.value;
+      if (!name) return;
+      const all = loadSavedViews();
+      delete all[projectId][name];
+      localStorage.setItem(SAVED_VIEWS_KEY, JSON.stringify(all));
+      refreshSavedViewsUI();
+      showToast(I18N.t('common.delete'));
+    });
+    clearBtn.addEventListener('click', () => {
+      sel.value = '';
+      delBtn.classList.add('hidden');
+      applyFilters({});
+    });
+  }
+
   // --- Export ---
+  function downloadBlob(blob, filename) {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
   document.getElementById('export-btn').addEventListener('click', async (e) => {
     e.preventDefault();
     try {
@@ -636,19 +931,34 @@
         headers: { Authorization: 'Bearer ' + token },
       });
       if (!res.ok) throw new Error('Export failed');
-      const blob = await res.blob();
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = 'raid-log-project-' + state.project.id + '.csv';
-      a.click();
-      URL.revokeObjectURL(url);
+      downloadBlob(await res.blob(), 'raid-log-project-' + state.project.id + '.csv');
     } catch (err) { showToast(err.message, true); }
+  });
+  // Excel export: .xls via HTML table (opens natively in Excel, no deps).
+  document.getElementById('export-excel-btn').addEventListener('click', () => {
+    const items = visibleItems(state.lastItems || []);
+    const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;');
+    const headers = ['Type', 'Title', 'Description', 'Status', 'Owner', 'Due date', 'Action plan'];
+    const rows = items.map((i) => [
+      I18N.t(TYPE_KEYS[i.type]), i.title, i.description || '', I18N.t('status.' + i.status),
+      i.owner_username || '', i.due_date || '', i.action_plan || '',
+    ]);
+    const table = `<table><tr>${headers.map((h) => `<th>${esc(h)}</th>`).join('')}</tr>${
+      rows.map((r) => `<tr>${r.map((c) => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</table>`;
+    const html = `<html xmlns:x="urn:schemas-microsoft-com:office:excel"><head><meta charset="UTF-8"></head><body>${table}</body></html>`;
+    downloadBlob(new Blob(['\ufeff' + html], { type: 'application/vnd.ms-excel' }),
+      'raid-log-project-' + state.project.id + '.xls');
+    showToast(I18N.t('common.save'));
   });
 
   // --- Init ---
   I18N.load().then(async () => {
     populateFilters();
+    populateBulkBar();
+    wireBulkBar();
+    wireSavedViews();
+    refreshSavedViewsUI();
+    setView(localStorage.getItem('raid_view') || 'table');
     // Load project first: renderItems needs state.myRole to show edit buttons.
     await loadProject();
     loadItems();
