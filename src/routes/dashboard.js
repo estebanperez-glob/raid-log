@@ -124,6 +124,31 @@ function register(app) {
     res.json({ history: rows });
   }));
 
+  // CSV export of the audit log (auditoría exportable).
+  app.get('/api/projects/:projectId/history/export', ah(async (req, res) => {
+    const access = await requireProjectAccess(req, res);
+    if (!access) return;
+    const { project } = access;
+    const rows = await db.all(
+      `SELECT a.id, a.action, a.entity_type, a.entity_id, a.detail, a.created_at, u.username AS user
+         FROM audit_log a JOIN users u ON u.id = a.user_id
+        WHERE a.project_id = $1 ORDER BY a.created_at DESC, a.id DESC LIMIT 1000`,
+      [project.id]);
+    const headers = ['created_at', 'user', 'action', 'entity_type', 'entity_id', 'detail'];
+    const escapeCsv = (v) => {
+      if (v === null || v === undefined) return '';
+      const s = String(v);
+      return /[",\n]/.test(s) ? '"' + s.replace(/\"/g, '""') + '"' : s;
+    };
+    const csv = [
+      headers.join(','),
+      ...rows.map((r) => headers.map((h) => escapeCsv(r[h])).join(',')),
+    ].join('\n');
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="raid-log-project-${project.id}-audit.csv"`);
+    res.send(csv);
+  }));
+
   // CSV export of the full RAID log.
   app.get('/api/projects/:projectId/export', ah(async (req, res) => {
     const access = await requireProjectAccess(req, res);

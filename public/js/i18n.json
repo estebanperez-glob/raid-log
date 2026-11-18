@@ -196,7 +196,17 @@
     "notif.empty": "Sin notificaciones.",
     "notif.markAllRead": "Marcar todas como leídas",
     "report.matrix": "Matriz RAID",
-    "report.print": "🖨️ Imprimir / PDF"
+    "report.print": "🖨️ Imprimir / PDF",
+    "report.executive": "Resumen ejecutivo",
+    "report.executiveHelp": "Resumen automático del estado del proyecto para dirección.",
+    "report.execSummary": "El proyecto tiene una salud de {score}/100, con {open} ítems abiertos y {overdue} vencidos. Los riesgos e issues más críticos se listan a continuación.",
+    "report.topRisks": "Riesgos e issues principales",
+    "report.trendSummary": "En las últimas 8 semanas se crearon {created} ítems y se cerraron {closed}. Abiertos ahora: {open}.",
+    "report.overdueCount": "{n} ítems vencidos requieren atención",
+    "report.invalidated": "{n} supuestos fueron invalidados — revisar el plan",
+    "report.allClear": "Sin ítems abiertos — el proyecto está al día",
+    "report.none": "Sin ítems para mostrar",
+    "dash.exportAudit": "Exportar auditoría"
   },
   "en": {
     "nav.projects": "Projects",
@@ -389,6 +399,16 @@
     "notif.markAllRead": "Mark all as read",
     "report.matrix": "RAID matrix",
     "report.print": "🖨️ Print / PDF",
-    "items.title": "Title"
+    "items.title": "Title",
+    "report.executive": "Executive summary",
+    "report.executiveHelp": "One-page overview of project health, top risks and upcoming deadlines.",
+    "report.execSummary": "The project has a health score of {score}/100, with {open} open items and {overdue} overdue. Key risks and issues are listed below.",
+    "report.topRisks": "Top risks and issues",
+    "report.trendSummary": "In the last 8 weeks {created} items were created and {closed} were closed. Open now: {open}.",
+    "report.overdueCount": "{n} overdue items require attention",
+    "report.invalidated": "{n} assumptions were invalidated — review the plan",
+    "report.allClear": "No open items — the project is up to date",
+    "report.none": "No items to show",
+    "dash.exportAudit": "Export audit log"
   }
 }

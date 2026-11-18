@@ -1066,6 +1066,18 @@
     e.preventDefault();
     window.open('/report.html?id=' + state.project.id, '_blank');
   });
+  // Audit log export: CSV of the last 1000 audit entries.
+  document.getElementById('export-audit-btn').addEventListener('click', async (e) => {
+    e.preventDefault();
+    try {
+      const token = localStorage.getItem('oca_token');
+      const res = await fetch('/api/projects/' + state.project.id + '/history/export', {
+        headers: { Authorization: 'Bearer ' + token },
+      });
+      if (!res.ok) throw new Error('Export failed');
+      downloadBlob(await res.blob(), 'raid-log-project-' + state.project.id + '-audit.csv');
+    } catch (err) { showToast(err.message, true); }
+  });
   // Excel export: .xls via HTML table (opens natively in Excel, no deps).
   document.getElementById('export-excel-btn').addEventListener('click', () => {
     const items = visibleItems(state.lastItems || []);

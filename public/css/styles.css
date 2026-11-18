@@ -435,3 +435,8 @@ a.back-link { display: inline-block; margin-bottom: 0.75rem; text-decoration: no
 .notif-row { display: flex; gap: 0.6rem; align-items: flex-start; }
 .notif-row.unread { background: rgba(60,43,142,0.06); border-radius: 8px; }
 .notif-icon { font-size: 1.1rem; }
+
+/* Executive report */
+.exec-summary { margin: 0.5rem 0; }
+.exec-text { font-size: 1.05rem; line-height: 1.6; margin: 0; }
+.exec-text::first-letter { font-size: 1.5em; font-weight: 700; color: var(--accent, #3c2b8e); }

@@ -144,6 +144,8 @@ async function main() {
   check('history 200 (>=6 entries)', hist.status === 200 && hist.data.history.length >= 5);
   const exp = await api('GET', '/api/projects/' + projectId + '/export', { token: ownerToken });
   check('export CSV 200 with header', exp.status === 200 && String(exp.data).startsWith('id,type,title'));
+  const auditExp = await api('GET', '/api/projects/' + projectId + '/history/export', { token: ownerToken });
+  check('audit export CSV 200 with header', auditExp.status === 200 && String(auditExp.data).startsWith('created_at,user,action'));
 
   // --- Admin gate ---
   const adminList = await api('GET', '/api/admin/users', { token: ownerToken });

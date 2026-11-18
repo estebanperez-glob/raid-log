@@ -32,8 +32,43 @@
     <p id="report-description" class="muted"></p>
 
     <section class="card mb">
+      <h3 data-i18n="report.executive"></h3>
+      <p class="muted" data-i18n="report.executiveHelp"></p>
+      <div id="exec-summary" class="exec-summary"></div>
+      <div id="exec-highlights" class="mt"></div>
+    </section>
+
+    <section class="card mb">
       <h3 data-i18n="dash.health"></h3>
       <div id="report-stats" class="grid grid-4"></div>
+    </section>
+
+    <section class="card mb">
+      <h3 data-i18n="report.topRisks"></h3>
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th data-i18n="items.field.title"></th>
+              <th data-i18n="items.severity"></th>
+              <th data-i18n="items.status"></th>
+              <th data-i18n="items.owner"></th>
+              <th data-i18n="items.dueDate"></th>
+            </tr>
+          </thead>
+          <tbody id="exec-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="card mb">
+      <h3 data-i18n="upcoming.title"></h3>
+      <div id="exec-upcoming" class="muted">—</div>
+    </section>
+
+    <section class="card mb">
+      <h3 data-i18n="dash.trends"></h3>
+      <div id="exec-trends" class="muted">—</div>
     </section>
 
     <section class="card mb">
@@ -69,7 +104,7 @@
           document.getElementById('report-title').textContent = proj.project.name;
           document.getElementById('report-meta').textContent = new Date().toLocaleString() + ' · ' + proj.project.owner_username;
           document.getElementById('report-description').textContent = proj.project.description || '';
-          const d = proj.dashboard;
+          const d = dash.dashboard;
           document.getElementById('report-stats').innerHTML = `
             <div class="card" style="padding:0.75rem"><div class="health-ring ${d.health_score >= 80 ? 'health-high' : (d.health_score >= 50 ? 'health-score-mid' : 'health-score-low')}">${d.health_score}</div><div class="muted">${I18N.t('dash.health')}</div></div>
             <div class="card" style="padding:0.75rem"><div class="health-ring ${d.overdue_count ? 'health-score-low' : 'health-high'}">${d.overdue_count}</div><div class="muted">${I18N.t('dash.overdue')}</div></div>
@@ -77,7 +112,65 @@
             <div class="card" style="padding:0.75rem"><div class="health-ring">${d.open_risks}</div><div class="muted">${I18N.t('dash.openRisks')}</div></div>`;
           const TYPE_KEYS = { risk: 'type.risk', assumption: 'type.assumption', issue: 'type.issue', dependency: 'type.dependency' };
           const STATUS_KEYS = { open: 'status.open', mitigated: 'status.mitigated', validated: 'status.validated', invalidated: 'status.invalidated', 'in-progress': 'status.in-progress', resolved: 'status.resolved', waiting: 'status.waiting', closed: 'status.closed' };
-          document.getElementById('report-tbody').innerHTML = items.items.map((i) => `
+          const SEV_KEYS = { low: 'severity.low', medium: 'severity.medium', high: 'severity.high', critical: 'severity.critical' };
+          const t = (k) => I18N.t(k);
+          const all = items.items;
+          const openStatuses = ['open', 'in-progress', 'waiting'];
+          const openItems = all.filter((i) => openStatuses.includes(i.status));
+          const today = new Date().toISOString().slice(0, 10);
+          const overdue = all.filter((i) => i.due_date && i.due_date < today && openStatuses.includes(i.status));
+
+          // Executive summary sentence.
+          const execSummary = t('report.execSummary')
+            .replace('{score}', d.health_score)
+            .replace('{open}', openItems.length)
+            .replace('{overdue}', overdue.length);
+          document.getElementById('exec-summary').innerHTML = `<p class="exec-text">${escapeHtml(execSummary)}</p>`;
+
+          // Top risks/issues: open risks + issues sorted by severity.
+          const SEV_ORDER = { critical: 0, high: 1, medium: 2, low: 3 };
+          const topItems = openItems
+            .filter((i) => i.type === 'risk' || i.type === 'issue')
+            .sort((a, b) => (SEV_ORDER[a.severity] ?? 3) - (SEV_ORDER[b.severity] ?? 3))
+            .slice(0, 10);
+          document.getElementById('exec-tbody').innerHTML = topItems.length
+            ? topItems.map((i) => `
+            <tr>
+              <td>${escapeHtml(i.title)}</td>
+              <td>${i.severity ? I18N.t(SEV_KEYS[i.severity]) : '—'}</td>
+              <td>${I18N.t(STATUS_KEYS[i.status] || i.status)}</td>
+              <td>${escapeHtml(i.owner_username || '—')}</td>
+              <td>${escapeHtml(i.due_date || '—')}</td>
+            </tr>`).join('') : `<tr><td colspan="5" class="muted">${t('report.none')}</td></tr>`;
+
+          // Upcoming due items (next 7 days or overdue).
+          const horizon = new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10);
+          const upcoming = all.filter((i) => i.due_date && i.due_date <= horizon && openStatuses.includes(i.status))
+            .sort((a, b) => (a.due_date || '').localeCompare(b.due_date || ''));
+          document.getElementById('exec-upcoming').innerHTML = upcoming.length
+            ? upcoming.map((i) => `<div class="activity-row"><span>${escapeHtml(i.title)}</span><span class="activity-time">${escapeHtml(i.due_date)}${i.due_date < today ? ' ⚠️' : ''}</span></div>`).join('')
+            : t('upcoming.none');
+
+          // Trend summary (weekly created vs closed, last 8 weeks).
+          const trends = await API.get('/api/projects/' + projectId + '/trends');
+          const weeks = trends.trends.weeks;
+          const openNow = trends.trends.open_now;
+          const totalCreated = weeks.reduce((s, w) => s + w.created, 0);
+          const totalClosed = weeks.reduce((s, w) => s + w.closed, 0);
+          document.getElementById('exec-trends').innerHTML = `
+            <div class="activity-row"><span>${t('report.trendSummary').replace('{created}', totalCreated).replace('{closed}', totalClosed).replace('{open}', openNow)}</span></div>
+            ${weeks.map((w) => `<div class="activity-row"><span>${w.week}</span><span class="activity-time">+${w.created} / -${w.closed}</span></div>`).join('')}`;
+
+          // Highlights: overdue + invalidated assumptions.
+          const invalidated = all.filter((i) => i.type === 'assumption' && i.status === 'invalidated');
+          const highlights = [];
+          if (overdue.length) highlights.push(`⚠️ ${t('report.overdueCount').replace('{n}', overdue.length)}`);
+          if (invalidated.length) highlights.push(`❌ ${t('report.invalidated').replace('{n}', invalidated.length)}`);
+          if (openItems.length === 0) highlights.push(`✅ ${t('report.allClear')}`);
+          document.getElementById('exec-highlights').innerHTML = highlights.map((h) => `<div class="activity-row">${escapeHtml(h)}</div>`).join('');
+
+          // Full RAID matrix (all items).
+          document.getElementById('report-tbody').innerHTML = all.map((i) => `
             <tr>
               <td>${I18N.t(TYPE_KEYS[i.type] || i.type)}</td>
               <td>${escapeHtml(i.title)}</td>
