@@ -208,6 +208,28 @@ async function main() {
   const actDenied = await api('GET', '/api/projects/' + projectId + '/activity', { token: outsiderToken });
   check('activity denied for outsider (404)', actDenied.status === 404);
 
+  // --- Trends (weekly created vs closed) ---
+  const trends = await api('GET', '/api/projects/' + projectId + '/trends', { token: ownerToken });
+  check('trends 200 with weeks array', trends.status === 200 && Array.isArray(trends.data.trends.weeks));
+  const trendsDenied = await api('GET', '/api/projects/' + projectId + '/trends', { token: outsiderToken });
+  check('trends denied for outsider (404)', trendsDenied.status === 404);
+
+  // --- Upcoming due dates (home widget) ---
+  const upcoming = await api('GET', '/api/upcoming', { token: ownerToken });
+  check('upcoming 200', upcoming.status === 200 && Array.isArray(upcoming.data.items));
+  const upcomingDenied = await api('GET', '/api/upcoming', {});
+  check('upcoming requires login (401)', upcomingDenied.status === 401);
+
+  // --- Notifications: scan + list + read-all ---
+  const scan = await api('POST', '/api/notifications/scan', { token: ownerToken });
+  check('notifications scan 200', scan.status === 200 && typeof scan.data.created === 'number');
+  const notifs = await api('GET', '/api/notifications', { token: ownerToken });
+  check('notifications 200 with unread count', notifs.status === 200 && typeof notifs.data.unread === 'number');
+  const readAll = await api('POST', '/api/notifications/read-all', { token: ownerToken });
+  check('notifications read-all 200', readAll.status === 200);
+  const notifsDenied = await api('GET', '/api/notifications', {});
+  check('notifications denied without token (401)', notifsDenied.status === 401);
+
   // --- Cleanup ---
   await api('DELETE', '/api/projects/' + dupProj.data.id, { token: ownerToken });
   await api('DELETE', '/api/projects/' + tplP.data.id, { token: ownerToken });

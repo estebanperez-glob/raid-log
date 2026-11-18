@@ -66,6 +66,52 @@ function register(app) {
     });
   }));
 
+  // Weekly trend for one project: items created vs resolved per week,
+  // plus current open count. Uses item_status_history (status changes) and
+  // raid_items.created_at. Returns the last 8 weeks.
+  app.get('/api/projects/:projectId/trends', ah(async (req, res) => {
+    const access = await requireProjectAccess(req, res);
+    if (!access) return;
+    const { project } = access;
+
+    // Created per week (ISO week label = Monday date).
+    const created = await db.all(
+      `SELECT to_char(date_trunc('week', to_timestamp(created_at, 'YYYY-MM-DD HH24:MI:SS')), 'YYYY-MM-DD') AS week,
+              COUNT(*) AS count
+         FROM raid_items WHERE project_id = $1
+       GROUP BY 1 ORDER BY 1`,
+      [project.id]);
+
+    // "Closed" = first transition into a done status per item.
+    const closed = await db.all(
+      `SELECT to_char(date_trunc('week', to_timestamp(h.created_at, 'YYYY-MM-DD HH24:MI:SS')), 'YYYY-MM-DD') AS week,
+              COUNT(DISTINCT h.item_id) AS count
+         FROM item_status_history h
+        WHERE h.project_id = $1
+          AND h.to_status IN ('closed', 'mitigated', 'validated', 'satisfied', 'resolved', 'invalidated')
+       GROUP BY 1 ORDER BY 1`,
+      [project.id]);
+
+    // Current open count (not in a terminal status).
+    const openNow = await db.get(
+      `SELECT COUNT(*) AS count FROM raid_items
+        WHERE project_id = $1 AND status NOT IN ('closed', 'mitigated', 'validated', 'satisfied')`,
+      [project.id]);
+
+    // Merge into a continuous weekly series for the last 8 weeks.
+    const weeks = {};
+    for (const r of closed) {
+      weeks[r.week] = weeks[r.week] || { week: r.week, created: 0, closed: 0 };
+      weeks[r.week].closed = Number(r.count);
+    }
+    for (const r of created) {
+      if (!weeks[r.week]) weeks[r.week] = { week: r.week, created: 0, closed: 0 };
+      weeks[r.week].created = Number(r.count);
+    }
+    const list = Object.values(weeks).sort((a, b) => a.week.localeCompare(b.week)).slice(-8);
+    res.json({ trends: { weeks: list, open_now: Number(openNow.count) } });
+  }));
+
   // History (audit log) for one project.
   app.get('/api/projects/:projectId/history', ah(async (req, res) => {
     const access = await requireProjectAccess(req, res);

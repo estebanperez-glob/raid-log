@@ -25,6 +25,21 @@ function logAudit(projectId, userId, action, entityType, entityId, detail) {
     [projectId, userId, action, entityType, entityId, detail]);
 }
 
+// Record a status transition (feeds the project trend chart).
+function logStatusChange(projectId, itemId, userId, fromStatus, toStatus) {
+  if (fromStatus === toStatus) return Promise.resolve();
+  return db.run(
+    'INSERT INTO item_status_history (item_id, project_id, from_status, to_status, user_id) VALUES ($1, $2, $3, $4, $5)',
+    [itemId, projectId, fromStatus, toStatus, userId]);
+}
+
+// Create an in-app notification for a user (best-effort, never blocks).
+function notify(userId, projectId, itemId, type, message) {
+  return db.run(
+    'INSERT INTO notifications (user_id, project_id, item_id, type, message) VALUES ($1, $2, $3, $4, $5)',
+    [userId, projectId, itemId, type, message]).catch(() => {});
+}
+
 // Validate + normalize the item payload. Returns { errors, item } where item
 // holds ONLY the provided fields (merged onto `existing` semantics by caller).
 function validateItemPayload(body, { existing = null } = {}) {
@@ -144,6 +159,10 @@ function register(app) {
       ]);
     const itemId = Number(info.lastInsertRowid);
     await logAudit(project.id, user.id, 'create', 'item', itemId, `Added ${item.type}: "${item.title}"`);
+    // Notify the assignee (not the creator themselves).
+    if (item.owner_id && item.owner_id !== user.id) {
+      notify(item.owner_id, project.id, itemId, 'assigned', `${user.username} assigned you a ${item.type}: "${item.title}"`);
+    }
     res.status(201).json({ id: itemId });
   }));
 
@@ -187,6 +206,13 @@ function register(app) {
     }
     sets.push(`updated_at = to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')`);
     await db.run(`UPDATE raid_items SET ${sets.join(', ')} WHERE id = $${params.push(id)}`, params);
+    if (updates.status !== undefined) {
+      await logStatusChange(item.project_id, id, user.id, item.status, updates.status);
+    }
+    // Notify the new assignee when ownership changes to someone else.
+    if (updates.owner_id !== undefined && updates.owner_id && updates.owner_id !== item.owner_id && updates.owner_id !== user.id) {
+      notify(updates.owner_id, item.project_id, id, 'assigned', `${user.username} assigned you a ${item.type}: "${item.title}"`);
+    }
     await logAudit(item.project_id, user.id, 'update', 'item', id, `Updated ${item.type} "${item.title}"`);
     res.json({ ok: true });
   }));
@@ -313,7 +339,7 @@ function register(app) {
   app.post('/api/items/:id/comments', ah(async (req, res) => {
     const user = await requireUser(req, res);
     if (!user) return;
-    const item = await db.get('SELECT id, project_id, title FROM raid_items WHERE id = $1', [req.params.id]);
+    const item = await db.get('SELECT id, project_id, title, owner_id FROM raid_items WHERE id = $1', [req.params.id]);
     if (!item) return res.status(404).json({ error: 'Item not found' });
     req.params.projectId = item.project_id;
     const access = await requireProjectAccess(req, res);
@@ -324,7 +350,34 @@ function register(app) {
     const info = await db.run(
       'INSERT INTO comments (item_id, user_id, body) VALUES ($1, $2, $3) RETURNING id',
       [item.id, access.user.id, String(body).trim()]);
+    // Notify the item owner (not the commenter themselves).
+    if (item.owner_id && item.owner_id !== access.user.id) {
+      notify(item.owner_id, item.project_id, item.id, 'comment', `${access.user.username} commented on "${item.title}"`);
+    }
     res.status(201).json({ id: Number(info.lastInsertRowid) });
+  }));
+
+  // --- Upcoming due items across all my visible projects (home widget) ---
+  // Returns items due within the next 7 days (or already overdue), assigned
+  // to anyone, in projects the caller can see.
+  app.get('/api/upcoming', ah(async (req, res) => {
+    const user = await requireUser(req, res);
+    if (!user) return;
+    const rows = await db.all(
+      `SELECT ri.id, ri.type, ri.title, ri.status, ri.due_date, ri.project_id, p.name AS project_name,
+              (ri.due_date < to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD')) AS is_overdue
+         FROM raid_items ri
+         JOIN projects p ON p.id = ri.project_id
+         LEFT JOIN project_members pm ON pm.project_id = p.id AND pm.user_id = $1
+        WHERE ri.owner_id IS NOT NULL
+          AND ri.due_date IS NOT NULL AND ri.due_date <> ''
+          AND ri.due_date <= to_char(now() AT TIME ZONE 'UTC' + interval '7 days', 'YYYY-MM-DD')
+          AND ri.status NOT IN ('closed', 'mitigated', 'validated', 'satisfied')
+          AND (p.owner_id = $1 OR pm.user_id IS NOT NULL OR p.visibility = 'org')
+        ORDER BY ri.due_date ASC
+        LIMIT 20`,
+      [user.id]);
+    res.json({ items: rows });
   }));
 
   // --- My Items: RAID items assigned to me across all my visible projects ---

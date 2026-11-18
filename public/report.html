@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>RAID Log — Report</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/css/styles.css">
+  <style>
+    /* Print-friendly overrides */
+    .app-header, .app-footer, .back-link, .row-actions, .col-check, .tabs, .row.mb, .row.spread.mb .row:last-child { display: none !important; }
+    .container { max-width: 900px; }
+    .card { break-inside: avoid; }
+    table { font-size: 0.85rem; }
+    .report-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; }
+    .report-meta { color: #666; font-size: 0.9rem; }
+    @media print {
+      .no-print { display: none !important; }
+      body { background: #fff; }
+    }
+  </style>
+</head>
+<body>
+  <main class="container" id="main">
+    <div class="report-header">
+      <div>
+        <h2 id="report-title" style="margin:0"></h2>
+        <p class="report-meta" id="report-meta"></p>
+      </div>
+      <button class="btn no-print" id="print-btn">🖨️ Print / PDF</button>
+    </div>
+    <p id="report-description" class="muted"></p>
+
+    <section class="card mb">
+      <h3 data-i18n="dash.health"></h3>
+      <div id="report-stats" class="grid grid-4"></div>
+    </section>
+
+    <section class="card mb">
+      <h3 data-i18n="report.matrix"></h3>
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th data-i18n="items.type"></th>
+              <th data-i18n="items.field.title"></th>
+              <th data-i18n="items.status"></th>
+              <th data-i18n="items.owner"></th>
+              <th data-i18n="items.dueDate"></th>
+            </tr>
+          </thead>
+          <tbody id="report-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+  <script src="/js/common.js"></script>
+  <script>
+    (function () {
+      if (!requireLogin()) return;
+      const projectId = new URLSearchParams(location.search).get('id');
+      if (!projectId) { location.href = '/app.html'; return; }
+      I18N.load().then(async () => {
+        try {
+          const proj = await API.get('/api/projects/' + projectId);
+          const items = await API.get('/api/projects/' + projectId + '/items');
+          const dash = await API.get('/api/projects/' + projectId + '/dashboard');
+          document.title = 'RAID Log — ' + proj.project.name;
+          document.getElementById('report-title').textContent = proj.project.name;
+          document.getElementById('report-meta').textContent = new Date().toLocaleString() + ' · ' + proj.project.owner_username;
+          document.getElementById('report-description').textContent = proj.project.description || '';
+          const d = proj.dashboard;
+          document.getElementById('report-stats').innerHTML = `
+            <div class="card" style="padding:0.75rem"><div class="health-ring ${d.health_score >= 80 ? 'health-high' : (d.health_score >= 50 ? 'health-score-mid' : 'health-score-low')}">${d.health_score}</div><div class="muted">${I18N.t('dash.health')}</div></div>
+            <div class="card" style="padding:0.75rem"><div class="health-ring ${d.overdue_count ? 'health-score-low' : 'health-high'}">${d.overdue_count}</div><div class="muted">${I18N.t('dash.overdue')}</div></div>
+            <div class="card" style="padding:0.75rem"><div class="health-ring">${d.open_issues}</div><div class="muted">${I18N.t('dash.openIssues')}</div></div>
+            <div class="card" style="padding:0.75rem"><div class="health-ring">${d.open_risks}</div><div class="muted">${I18N.t('dash.openRisks')}</div></div>`;
+          const TYPE_KEYS = { risk: 'type.risk', assumption: 'type.assumption', issue: 'type.issue', dependency: 'type.dependency' };
+          const STATUS_KEYS = { open: 'status.open', mitigated: 'status.mitigated', validated: 'status.validated', invalidated: 'status.invalidated', 'in-progress': 'status.in-progress', resolved: 'status.resolved', waiting: 'status.waiting', closed: 'status.closed' };
+          document.getElementById('report-tbody').innerHTML = items.items.map((i) => `
+            <tr>
+              <td>${I18N.t(TYPE_KEYS[i.type] || i.type)}</td>
+              <td>${escapeHtml(i.title)}</td>
+              <td>${I18N.t(STATUS_KEYS[i.status] || i.status)}</td>
+              <td>${escapeHtml(i.owner_username || '—')}</td>
+              <td>${escapeHtml(i.due_date || '—')}</td>
+            </tr>`).join('');
+          window.print();
+        } catch (err) {
+          document.body.innerHTML = '<p style="padding:2rem">' + escapeHtml(err.message) + '</p>';
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

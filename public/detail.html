@@ -31,6 +31,7 @@
         <h3 style="margin:0" data-i18n="dash.health"></h3>
         <a class="btn small secondary" id="export-btn" data-i18n="dash.export"></a>
         <a class="btn small secondary" id="export-excel-btn" data-i18n="dash.exportExcel"></a>
+        <a class="btn small secondary" id="export-pdf-btn" data-i18n="dash.exportPdf" target="_blank"></a>
       </div>
       <div class="grid grid-4 mt" id="dashboard-stats"></div>
     </section>
@@ -94,6 +95,12 @@
     </div>
 
     <div id="kanban-board" class="kanban hidden"></div>
+
+    <section class="card mt" id="trends-card">
+      <h3 style="margin:0 0 0.5rem 0" data-i18n="dash.trends"></h3>
+      <p class="muted" data-i18n="dash.trendsHelp" style="margin:0 0 0.75rem 0"></p>
+      <div id="trends-chart"></div>
+    </section>
 
     <section class="card mt" id="activity-card">
       <h3 style="margin:0 0 0.5rem 0" data-i18n="activity.title"></h3>

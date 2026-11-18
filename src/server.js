@@ -14,6 +14,7 @@ require('./routes/projects').register(app);
 require('./routes/items').register(app);
 require('./routes/dashboard').register(app);
 require('./routes/admin').register(app);
+require('./routes/notifications').register(app);
 
 // --- Health check ---
 app.get('/api/health', (req, res) => {

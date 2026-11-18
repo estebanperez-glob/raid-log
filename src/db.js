@@ -128,6 +128,36 @@ CREATE TABLE IF NOT EXISTS audit_log (
   created_at TEXT NOT NULL DEFAULT (to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS'))
 );
 CREATE INDEX IF NOT EXISTS idx_audit_project ON audit_log(project_id);
+
+-- Status transitions per item (for the project trend chart). One row per
+-- status change; created_at uses the same TEXT format as the rest.
+CREATE TABLE IF NOT EXISTS item_status_history (
+  id SERIAL PRIMARY KEY,
+  item_id INTEGER NOT NULL REFERENCES raid_items(id) ON DELETE CASCADE,
+  project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+  from_status TEXT,
+  to_status TEXT NOT NULL,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  created_at TEXT NOT NULL DEFAULT (to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS'))
+);
+CREATE INDEX IF NOT EXISTS idx_status_history_item ON item_status_history(item_id);
+CREATE INDEX IF NOT EXISTS idx_status_history_project ON item_status_history(project_id);
+
+-- In-app notifications (no email by design). kind:
+--   overdue        -> an item assigned to me passed its due date
+--   assigned       -> an item was assigned to me
+--   comment        -> someone commented on an item I own
+CREATE TABLE IF NOT EXISTS notifications (
+  id SERIAL PRIMARY KEY,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  project_id INTEGER REFERENCES projects(id) ON DELETE CASCADE,
+  item_id INTEGER REFERENCES raid_items(id) ON DELETE CASCADE,
+  type TEXT NOT NULL CHECK (type IN ('overdue', 'assigned', 'comment')),
+  message TEXT NOT NULL,
+  read INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL DEFAULT (to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS'))
+);
+CREATE INDEX IF NOT EXISTS idx_notifications_user ON notifications(user_id, read);
 `;
 
 async function initSchema() {

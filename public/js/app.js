@@ -6,6 +6,7 @@
   I18N.load().then(() => { wireHeader(); wireFooter(); });
 
   const grid = document.getElementById('projects-grid');
+  const TYPE_KEYS = { risk: 'type.risk', assumption: 'type.assumption', issue: 'type.issue', dependency: 'type.dependency' };
 
   async function loadProjects() {
     try {
@@ -125,8 +126,29 @@
     });
   });
 
+  // Upcoming due items widget (next 7 days, across visible projects).
+  async function loadUpcoming() {
+    try {
+      const data = await API.get('/api/upcoming');
+      const list = document.getElementById('upcoming-list');
+      if (!list) return;
+      if (!data.items.length) {
+        list.innerHTML = '<p class="muted">—</p>';
+        return;
+      }
+      list.innerHTML = data.items.map((i) => `
+        <div class="activity-row">
+          <span class="pill ${i.is_overdue ? 'pill-overdue' : ''}">${escapeHtml(i.due_date)}</span>
+          <strong>${escapeHtml(i.title)}</strong>
+          <span class="muted">${I18N.t(TYPE_KEYS[i.type] || 'items.tab.all')} · ${escapeHtml(i.project_name)}</span>
+          <a class="btn small secondary" href="/detail.html?id=${i.project_id}" style="margin-left:auto">${I18N.t('projects.open')}</a>
+        </div>`).join('');
+    } catch (err) { /* widget is optional */ }
+  }
+
   I18N.load().then(() => {
     I18N.apply();
     loadProjects();
+    loadUpcoming();
   });
 })();

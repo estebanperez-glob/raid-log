@@ -401,3 +401,37 @@ a.back-link { display: inline-block; margin-bottom: 0.75rem; text-decoration: no
 
 /* Checkbox column */
 .col-check { width: 2rem; text-align: center; }
+
+/* Trend chart (SVG) */
+.trend-axis { stroke: var(--border, #ddd); stroke-width: 1; }
+.trend-area { fill: rgba(60,43,142,0.08); }
+.trend-line { fill: none; stroke: var(--accent, #3c2b8e); stroke-width: 2.5; stroke-linecap: round; }
+.trend-dot { fill: var(--accent, #3c2b8e); }
+.trend-bar { fill: var(--pink, #FF4FA3); opacity: 0.75; }
+.trend-label { font-size: 10px; fill: var(--muted, #888); }
+.trend-open { font-size: 12px; font-weight: 600; fill: var(--accent, #3c2b8e); }
+
+/* Notifications */
+.notif-btn { position: relative; }
+.notif-badge {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  background: var(--pink, #FF4FA3);
+  color: #fff;
+  font-size: 0.65rem;
+  font-weight: 700;
+  min-width: 16px;
+  height: 16px;
+  line-height: 1;
+  border-radius: 999px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 4px;
+}
+.notif-badge.hidden { display: none; }
+.notif-list { max-height: 50vh; overflow-y: auto; margin-bottom: 0.75rem; }
+.notif-row { display: flex; gap: 0.6rem; align-items: flex-start; }
+.notif-row.unread { background: rgba(60,43,142,0.06); border-radius: 8px; }
+.notif-icon { font-size: 1.1rem; }

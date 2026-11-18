@@ -66,9 +66,50 @@
       loadDashboard();
       loadHistory();
       loadActivity();
+      loadTrends();
     } catch (err) {
       showToast(err.message, true);
     }
+  }
+
+  // Weekly trend chart (SVG): items created (line) vs closed (bars) per week.
+  async function loadTrends() {
+    try {
+      const data = await API.get('/api/projects/' + projectId + '/trends');
+      const { weeks, open_now: openNow } = data.trends;
+      const el = document.getElementById('trends-chart');
+      if (!el) return;
+      if (!weeks.length) {
+        el.innerHTML = '<p class="muted">—</p>';
+        return;
+      }
+      const width = 640, height = 180;
+      const maxVal = Math.max(1, ...weeks.map((w) => Math.max(w.created, w.closed)));
+      const step = (width - 40) / Math.max(1, weeks.length - 1);
+      const y = (v) => height - 30 - (height - 70) * (v / maxVal);
+      const x = (i) => 20 + i * step;
+
+      const linePts = weeks.map((w, i) => `${x(i)},${y(w.created)}`).join(' ');
+      const areaPath = `M${x(0)},${height - 20} ` + weeks.map((w, i) => `L${x(i)},${y(w.created)}`).join(' ') + ` L${x(weeks.length - 1)},${height - 20} Z`;
+      const bars = weeks.map((w, i) => {
+        const bw = Math.min(14, step * 0.35);
+        const ch = (height - 50) * (w.closed / maxVal);
+        return `<rect x="${x(i) - bw / 2}" y="${height - 20 - ch}" width="${bw}" height="${ch}" rx="3" class="trend-bar"><title>${w.week}: ${w.closed} closed</title></rect>`;
+      }).join('');
+      const dots = weeks.map((w, i) => `<circle cx="${x(i)}" cy="${y(w.created)}" r="4" class="trend-dot"><title>${w.week}: ${w.created} created</title></circle>`).join('');
+      const labels = weeks.map((w, i) => `<text x="${x(i)}" y="${height - 4}" text-anchor="middle" class="trend-label">${w.week.slice(5)}</text>`).join('');
+
+      el.innerHTML = `
+        <svg viewBox="0 0 ${width} ${height}" role="img" aria-label="Trend chart" style="width:100%;height:auto">
+          <line x1="20" y1="${height - 20}" x2="${width - 20}" y2="${height - 20}" class="trend-axis"/>
+          <path d="${areaPath}" class="trend-area"/>
+          <polyline points="${linePts}" class="trend-line"/>
+          ${bars}
+          ${dots}
+          ${labels}
+          <text x="${width - 20}" y="16" text-anchor="end" class="trend-open">${I18N.t('dash.openNow')}: ${openNow}</text>
+        </svg>`;
+    } catch (err) { /* trends are optional */ }
   }
 
   // Activity feed: recent audit entries for this project.
@@ -98,6 +139,7 @@
     loadDashboard();
     loadHistory();
     loadActivity();
+    loadTrends();
   }
 
   async function loadDashboard() {
@@ -1017,6 +1059,12 @@
       if (!res.ok) throw new Error('Export failed');
       downloadBlob(await res.blob(), 'raid-log-project-' + state.project.id + '.csv');
     } catch (err) { showToast(err.message, true); }
+  });
+  // PDF export: opens the print-friendly report page (new tab) which
+  // triggers the browser print dialog -> "Save as PDF".
+  document.getElementById('export-pdf-btn').addEventListener('click', (e) => {
+    e.preventDefault();
+    window.open('/report.html?id=' + state.project.id, '_blank');
   });
   // Excel export: .xls via HTML table (opens natively in Excel, no deps).
   document.getElementById('export-excel-btn').addEventListener('click', () => {

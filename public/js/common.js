@@ -160,12 +160,63 @@ function buildHeader(active) {
       </nav>
       <div class="header-controls">
         <span class="nav-user">${escapeHtml(username)}</span>
+        <button class="header-btn notif-btn" aria-label="Notifications">🔔<span class="notif-badge hidden" id="notif-badge"></span></button>
         <button class="header-btn theme-toggle" aria-label="Toggle theme">🌙</button>
         <button class="header-btn lang-toggle" aria-label="Change language">EN</button>
         <button class="header-btn logout-btn" data-i18n="nav.logout"></button>
       </div>
     </header>`;
 }
+
+// --- Notifications (in-app, no email) ---
+const Notifs = {
+  async load() {
+    try { return await API.get('/api/notifications'); }
+    catch (err) { return { notifications: [], unread: 0 }; }
+  },
+  async refreshBadge() {
+    const data = await Notifs.load();
+    const badge = document.getElementById('notif-badge');
+    if (badge) {
+      if (data.unread > 0) {
+        badge.textContent = data.unread > 9 ? '9+' : String(data.unread);
+        badge.classList.remove('hidden');
+      } else {
+        badge.classList.add('hidden');
+      }
+    }
+    return data;
+  },
+  async open() {
+    // Overdue sweep first (best-effort, creates notifications server-side).
+    try { await API.post('/api/notifications/scan', {}); } catch (e) { /* ignore */ }
+    const data = await Notifs.refreshBadge();
+    openModal(`
+      <h3 data-i18n="notif.title"></h3>
+      <div class="notif-list">
+        ${data.notifications.length ? data.notifications.map((n) => `
+          <div class="activity-row notif-row ${n.read ? '' : 'unread'}">
+            <span class="notif-icon">${n.type === 'overdue' ? '⏰' : (n.type === 'assigned' ? '👤' : '💬')}</span>
+            <div>
+              <div>${escapeHtml(n.message)}</div>
+              <span class="muted" style="font-size:0.8rem">${escapeHtml(n.project_name || '')} · ${n.created_at}</span>
+            </div>
+          </div>`).join('') : '<p class="muted" data-i18n="notif.empty"></p>'}
+      </div>
+      <div class="modal-actions">
+        <button class="btn secondary" id="notif-read-all" data-i18n="notif.markAllRead"></button>
+        <button class="btn secondary" id="notif-close">✕</button>
+      </div>
+    `);
+    document.getElementById('notif-read-all')?.addEventListener('click', async () => {
+      try {
+        await API.post('/api/notifications/read-all', {});
+        document.querySelector('.modal-backdrop')?.remove();
+        Notifs.refreshBadge();
+      } catch (err) { showToast(err.message, true); }
+    });
+  },
+};
 
 function wireHeader() {
   document.querySelector('.logout-btn')?.addEventListener('click', async () => {
@@ -175,6 +226,11 @@ function wireHeader() {
     localStorage.removeItem('oca_role');
     location.href = '/index.html';
   });
+  // Notifications: initial badge load + open on click.
+  if (document.querySelector('.notif-btn')) {
+    Notifs.refreshBadge();
+    document.querySelector('.notif-btn').addEventListener('click', () => Notifs.open());
+  }
   Theme.init();
   I18N.init();
   I18N.apply();
