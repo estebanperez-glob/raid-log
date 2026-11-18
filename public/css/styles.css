@@ -256,6 +256,10 @@ a.back-link { display: inline-block; margin-bottom: 0.75rem; text-decoration: no
 @media (max-width: 720px) {
   .container { padding: 1rem 0.75rem 2.5rem; }
   .card { padding: 1rem; }
+  /* Header: allow wrapping so controls never overflow on small screens */
+  .app-header { padding: 0.7rem 0.75rem; gap: 0.5rem; flex-wrap: wrap; }
+  .header-controls { margin-left: auto; width: auto; }
+  .nav-user { display: none; }
 }
 
 /* Footer */
@@ -367,6 +371,18 @@ a.back-link { display: inline-block; margin-bottom: 0.75rem; text-decoration: no
 .kanban-card.dragging { opacity: 0.5; }
 .kanban-card-title { font-weight: 600; font-size: 0.88rem; margin-bottom: 0.3rem; }
 .kanban-card-meta { display: flex; flex-wrap: wrap; gap: 0.35rem; align-items: center; }
+
+/* Activity feed */
+.activity-row {
+  display: flex;
+  align-items: baseline;
+  gap: 0.6rem;
+  padding: 0.45rem 0;
+  border-top: 1px solid var(--border);
+  flex-wrap: wrap;
+}
+.activity-row:first-child { border-top: none; }
+.activity-time { margin-left: auto; font-size: 0.8rem; white-space: nowrap; }
 
 /* Bulk actions bar */
 .bulk-bar {

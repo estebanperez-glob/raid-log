@@ -265,6 +265,35 @@ function register(app) {
     res.json({ ok: true });
   }));
 
+  // --- Duplicate item: copy within the same project ---
+  // Copies all fields; title gets " (copy)" suffix; status reset to 'open';
+  // owner cleared. Comments are NOT copied.
+  app.post('/api/items/:id/duplicate', ah(async (req, res) => {
+    const user = await requireUser(req, res);
+    if (!user) return;
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) return res.status(400).json({ error: 'Invalid item id' });
+    const item = await db.get('SELECT * FROM raid_items WHERE id = $1', [id]);
+    if (!item) return res.status(404).json({ error: 'Item not found' });
+    req.params.projectId = item.project_id;
+    const access = await requireProjectAccess(req, res, { minRole: 'editor' });
+    if (!access) return;
+    const newTitle = (item.title + ' (copy)').slice(0, 120);
+    const info = await db.run(
+      `INSERT INTO raid_items
+         (project_id, type, title, description, status, owner_id, due_date, action_plan,
+          probability, impact, mitigation, validation_plan, severity, resolution, depends_on, decision_outcome, created_by)
+       VALUES ($1,$2,$3,$4,'open',NULL,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15) RETURNING id`,
+      [
+        item.project_id, item.type, newTitle, item.description, item.due_date, item.action_plan,
+        item.probability, item.impact, item.mitigation, item.validation_plan,
+        item.severity, item.resolution, item.depends_on, item.decision_outcome, user.id,
+      ]);
+    const newId = Number(info.lastInsertRowid);
+    await logAudit(item.project_id, user.id, 'create', 'item', newId, `Duplicated ${item.type} "${item.title}"`);
+    res.status(201).json({ id: Number(info.lastInsertRowid) });
+  }));
+
   // --- Comments per item ---
   app.get('/api/items/:id/comments', ah(async (req, res) => {
     const user = await requireUser(req, res);

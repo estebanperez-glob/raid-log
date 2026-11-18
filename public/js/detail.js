@@ -65,9 +65,27 @@
       ].filter((p) => p.id && p.username && !seen.has(p.id) && seen.add(p.id));
       loadDashboard();
       loadHistory();
+      loadActivity();
     } catch (err) {
       showToast(err.message, true);
     }
+  }
+
+  // Activity feed: recent audit entries for this project.
+  async function loadActivity() {
+    try {
+      const data = await API.get('/api/projects/' + projectId + '/activity');
+      const list = document.getElementById('activity-list');
+      if (!list) return;
+      list.innerHTML = data.activity.length
+        ? data.activity.map((a) => `
+            <div class="activity-row">
+              <strong>${escapeHtml(a.username)}</strong>
+              <span class="muted">${escapeHtml(a.detail || a.action)}</span>
+              <span class="muted activity-time">${a.created_at}</span>
+            </div>`).join('')
+        : '<p class="muted">—</p>';
+    } catch (err) { /* activity is optional */ }
   }
 
   function renderMembers(members) {
@@ -79,6 +97,7 @@
     loadItems();
     loadDashboard();
     loadHistory();
+    loadActivity();
   }
 
   async function loadDashboard() {
@@ -203,6 +222,7 @@
         <td>
           <div class="row-actions">
             ${canEdit ? `<button class="btn small secondary edit-btn" data-id="${item.id}" data-i18n="items.edit"></button>
+            <button class="btn small secondary dup-item-btn" data-id="${item.id}" title="${I18N.t('items.duplicate')}">⧉</button>
             <button class="btn small danger delete-btn" data-id="${item.id}">✕</button>` : ''}
             <button class="btn small secondary comments-btn" data-id="${item.id}" data-title="${escapeHtml(item.title)}">${I18N.t('items.comments')}</button>
           </div>
@@ -455,6 +475,15 @@
         try {
           await API.del('/api/items/' + btn.dataset.id);
           showToast('Deleted');
+          refreshAfterChange();
+        } catch (err) { showToast(err.message, true); }
+      });
+    });
+    document.querySelectorAll('.dup-item-btn').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        try {
+          await API.post('/api/items/' + btn.dataset.id + '/duplicate', {});
+          showToast('Duplicated');
           refreshAfterChange();
         } catch (err) { showToast(err.message, true); }
       });
@@ -769,6 +798,16 @@
     } catch (err) {
       showToast(err.message, true);
     }
+  });
+
+  // --- Duplicate project button (header) ---
+  document.getElementById('dup-project-btn').addEventListener('click', async () => {
+    if (!confirm(I18N.t('projects.duplicateConfirm'))) return;
+    try {
+      const data = await API.post('/api/projects/' + state.project.id + '/duplicate', {});
+      showToast('Project duplicated');
+      location.href = '/detail.html?id=' + data.id;
+    } catch (err) { showToast(err.message, true); }
   });
 
   // --- Add item button ---

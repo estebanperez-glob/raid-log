@@ -19,6 +19,7 @@
     <div class="row spread mb">
       <h2 id="project-title" style="margin:0"></h2>
       <div class="row">
+        <button class="btn secondary" id="dup-project-btn" title="⧉">⧉</button>
         <button class="btn secondary" id="settings-btn" data-i18n="projects.settings"></button>
         <button class="btn" id="add-item-btn" data-i18n="items.add"></button>
       </div>
@@ -93,6 +94,11 @@
     </div>
 
     <div id="kanban-board" class="kanban hidden"></div>
+
+    <section class="card mt" id="activity-card">
+      <h3 style="margin:0 0 0.5rem 0" data-i18n="activity.title"></h3>
+      <div id="activity-list" class="muted">—</div>
+    </section>
 
     <div id="bulk-bar" class="bulk-bar hidden">
       <span id="bulk-count"></span>

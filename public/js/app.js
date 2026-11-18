@@ -36,7 +36,10 @@
         <p class="muted">${escapeHtml(p.description || '')}</p>
         <div class="row spread">
           <span class="muted">${p.item_count} ${I18N.t('projects.items')}</span>
-          <a class="btn small" href="/detail.html?id=${p.id}" data-i18n="projects.open"></a>
+          <div class="row">
+            <button class="btn small secondary dup-btn" data-id="${p.id}" data-name="${escapeHtml(p.name)}" title="${I18N.t('projects.duplicate')}">⧉</button>
+            <a class="btn small" href="/detail.html?id=${p.id}" data-i18n="projects.open"></a>
+          </div>
         </div>
       `;
       grid.appendChild(card);
@@ -56,6 +59,14 @@
         <option value="private" data-i18n="projects.visibility.private"></option>
         <option value="org" data-i18n="projects.visibility.org"></option>
       </select>
+      <label data-i18n="projects.template"></label>
+      <select id="np-template">
+        <option value="" data-i18n="projects.template.none"></option>
+        <option value="cloud_migration" data-i18n="projects.template.cloud"></option>
+        <option value="erp_implementation" data-i18n="projects.template.erp"></option>
+        <option value="product_launch" data-i18n="projects.template.launch"></option>
+      </select>
+      <p class="muted" data-i18n="projects.templateHelp"></p>
       <p class="auth-error" id="np-error" role="alert"></p>
       <div class="modal-actions">
         <button class="btn secondary" id="np-cancel" data-i18n="common.cancel"></button>
@@ -66,8 +77,9 @@
       const name = backdrop.querySelector('#np-name').value;
       const description = backdrop.querySelector('#np-description').value;
       const visibility = backdrop.querySelector('#np-visibility').value;
+      const template = backdrop.querySelector('#np-template').value;
       try {
-        const data = await API.post('/api/projects', { name, description, visibility });
+        const data = await API.post('/api/projects', { name, description, visibility, template: template || undefined, lang: I18N.lang });
         backdrop.remove();
         showToast('Project created');
         location.href = '/detail.html?id=' + data.id;
@@ -75,6 +87,18 @@
         backdrop.querySelector('#np-error').textContent = err.message;
       }
     });
+  });
+
+  // Duplicate project from the card button.
+  grid.addEventListener('click', async (e) => {
+    const btn = e.target.closest('.dup-btn');
+    if (!btn) return;
+    if (!confirm(I18N.t('projects.duplicateConfirm'))) return;
+    try {
+      const data = await API.post('/api/projects/' + btn.dataset.id + '/duplicate', {});
+      showToast('Project duplicated');
+      loadProjects();
+    } catch (err) { showToast(err.message, true); }
   });
 
   document.getElementById('join-btn').addEventListener('click', () => {

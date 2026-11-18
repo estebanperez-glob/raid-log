@@ -173,7 +173,45 @@ async function main() {
   const orgView = await api('GET', '/api/projects/' + orgProjectId, { token: memberToken });
   check('org project viewable by non-member (org-viewer)', orgView.status === 200 && orgView.data.project.my_role === 'org-viewer');
 
+  // --- Duplicate item ---
+  const dupItem = await api('POST', '/api/items/' + risk.id + '/duplicate', { token: ownerToken });
+  check('duplicate item 201', dupItem.status === 201 && dupItem.data.id);
+  const dupItemList = await api('GET', '/api/projects/' + projectId + '/items', { token: ownerToken });
+  const dupCreated = dupItemList.data.items.find((i) => i.title === 'Key dev leaves (copy)');
+  check('duplicated item exists with (copy) title, status open', Boolean(dupCreated) && dupCreated.status === 'open');
+  const dupItemForbidden = await api('POST', '/api/items/' + risk.id + '/duplicate', { token: outsiderToken });
+  check('duplicate item denied for outsider (403/404)', dupItemForbidden.status === 403 || dupItemForbidden.status === 404);
+
+  // --- Duplicate project ---
+  const dupProj = await api('POST', '/api/projects/' + projectId + '/duplicate', { token: ownerToken });
+  check('duplicate project 201 (5 items copied)', dupProj.status === 201 && dupProj.data.items_copied === 5);
+  const dupProjList = await api('GET', '/api/projects/' + dupProj.data.id + '/items', { token: ownerToken });
+  check('duplicated project items 200 (5)', dupProjList.status === 200 && dupProjList.data.items.length === 5);
+  const dupOwner = await api('GET', '/api/projects/' + dupProj.data.id, { token: ownerToken });
+  check('duplicated project owned by caller', dupOwner.status === 200 && dupOwner.data.project.my_role === 'owner');
+  const dupProjForbidden = await api('POST', '/api/projects/' + projectId + '/duplicate', { token: outsiderToken });
+  check('duplicate private project denied for outsider (404)', dupProjForbidden.status === 404 || dupProjForbidden.status === 403);
+
+  // --- Project template: create with cloud template ---
+  const tplP = await api('POST', '/api/projects', { token: ownerToken, body: { name: 'Template Smoke', visibility: 'private', template: 'cloud_migration', lang: 'en' } });
+  check('create project with template 201', tplP.status === 201);
+  const tplItems = await api('GET', '/api/projects/' + tplP.data.id + '/items', { token: ownerToken });
+  check('template preloaded 8 items', tplItems.status === 200 && tplItems.data.items.length === 8);
+  const tplRisk = tplItems.data.items.find((i) => i.type === 'risk');
+  check('template item has English title', tplRisk && /^[A-Z]/.test(tplRisk.title));
+  const tplBad = await api('POST', '/api/projects', { token: ownerToken, body: { name: 'Template Bad', template: 'no_such_template' } });
+  check('unknown template ignored (empty project)', tplBad.status === 201);
+
+  // --- Activity feed ---
+  const act = await api('GET', '/api/projects/' + projectId + '/activity', { token: ownerToken });
+  check('activity 200 with entries', act.status === 200 && act.data.activity.length >= 5);
+  const actDenied = await api('GET', '/api/projects/' + projectId + '/activity', { token: outsiderToken });
+  check('activity denied for outsider (404)', actDenied.status === 404);
+
   // --- Cleanup ---
+  await api('DELETE', '/api/projects/' + dupProj.data.id, { token: ownerToken });
+  await api('DELETE', '/api/projects/' + tplP.data.id, { token: ownerToken });
+  await api('DELETE', '/api/projects/' + tplBad.data.id, { token: ownerToken });
   await api('DELETE', '/api/projects/' + orgProjectId, { token: ownerToken });
   const del = await api('DELETE', '/api/projects/' + projectId, { token: ownerToken });
   check('delete project 200', del.status === 200);

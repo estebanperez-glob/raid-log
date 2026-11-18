@@ -2,6 +2,7 @@
 const crypto = require('crypto');
 const db = require('../db');
 const { ah, requireUser, requireProjectAccess } = require('../helpers');
+const { TEMPLATES } = require('../templates');
 
 function logAudit(projectId, userId, action, entityType, entityId, detail) {
   return db.run(
@@ -49,7 +50,7 @@ function register(app) {
   app.post('/api/projects', ah(async (req, res) => {
     const user = await requireUser(req, res);
     if (!user) return;
-    const { name, description, visibility } = req.body;
+    const { name, description, visibility, template } = req.body;
     if (!name || !String(name).trim()) return res.status(400).json({ error: 'Project name is required' });
     if (String(name).trim().length > 60) return res.status(400).json({ error: 'Project name must be at most 60 characters' });
     const vis = visibility === 'org' ? 'org' : 'private';
@@ -58,7 +59,25 @@ function register(app) {
       'INSERT INTO projects (name, description, owner_id, visibility, join_code) VALUES ($1, $2, $3, $4, $5) RETURNING id',
       [String(name).trim(), description ? String(description).trim() : null, user.id, vis, joinCode]);
     const projectId = Number(info.lastInsertRowid);
-    await logAudit(projectId, user.id, 'create', 'project', projectId, `Created project "${String(name).trim()}"`);
+    // Optional template: preload RAID items from a predefined template.
+    // Language: 'es' or 'en' (defaults to Spanish, the app's default).
+    if (template && TEMPLATES[template]) {
+      const lang = req.body.lang === 'en' ? 'title_en' : 'title_es';
+      for (const tpl of TEMPLATES[template]) {
+        await db.run(
+          `INSERT INTO raid_items
+             (project_id, type, title, description, status, owner_id, due_date, action_plan,
+              probability, impact, mitigation, validation_plan, severity, resolution, depends_on, decision_outcome, created_by)
+           VALUES ($1,$2,$3,NULL,'open',NULL,NULL,NULL,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,
+          [
+            projectId, tpl.type, tpl[lang] || tpl.title_es,
+            tpl.probability ?? null, tpl.impact ?? null, tpl.mitigation ?? null,
+            tpl.validation_plan ?? null, tpl.severity ?? null, tpl.resolution ?? null,
+            tpl.depends_on ?? null, tpl.decision_outcome ?? null, user.id,
+          ]);
+      }
+    }
+    await logAudit(projectId, user.id, 'create', 'project', projectId, `Created project "${String(name).trim()}"${template ? ` from template "${template}"` : ''}`);
     res.status(201).json({ id: projectId, join_code: joinCode });
   }));
 
@@ -118,6 +137,48 @@ function register(app) {
     if (!access) return;
     await db.run('DELETE FROM projects WHERE id = $1', [access.project.id]);
     res.json({ ok: true });
+  }));
+
+  // --- Duplicate project: copy the project with all its RAID items ---
+  // Copies: name (+" (copy)"), description, visibility, items (all fields,
+  // status reset to the type's default open state, owner cleared, comments
+  // and audit history NOT copied). Caller becomes owner of the copy.
+  app.post('/api/projects/:id/duplicate', ah(async (req, res) => {
+    const access = await requireProjectAccess(req, res, { minRole: 'editor' });
+    if (!access) return;
+    const { user, project } = access;
+    const newName = (project.name + ' (copy)').slice(0, 60);
+    const joinCode = crypto.randomBytes(4).toString('hex');
+    const info = await db.run(
+      `INSERT INTO projects (name, description, owner_id, visibility, join_code)
+       VALUES ($1, $2, $3, $4, $5) RETURNING id`,
+      [newName, project.description, user.id, project.visibility, joinCode]);
+    const newId = Number(info.lastInsertRowid);
+    await db.run(
+      `INSERT INTO raid_items
+         (project_id, type, title, description, status, owner_id, due_date, action_plan,
+          probability, impact, mitigation, validation_plan, severity, resolution, depends_on, decision_outcome, created_by)
+       SELECT $1, type, title, description, status, NULL, due_date, action_plan,
+              probability, impact, mitigation, validation_plan, severity, resolution, depends_on, decision_outcome, $2
+         FROM raid_items WHERE project_id = $3`,
+      [newId, user.id, project.id]);
+    const copied = await db.get('SELECT COUNT(*) AS n FROM raid_items WHERE project_id = $1', [newId]);
+    await logAudit(newId, user.id, 'create', 'project', newId, `Duplicated from project "${project.name}" (${project.id}) with ${copied.n} items`);
+    res.status(201).json({ id: newId, name: newName, items_copied: Number(copied.n) });
+  }));
+
+  // --- Activity feed: recent audit entries for this project ---
+  app.get('/api/projects/:id/activity', ah(async (req, res) => {
+    const access = await requireProjectAccess(req, res);
+    if (!access) return;
+    const rows = await db.all(
+      `SELECT a.action, a.entity_type, a.entity_id, a.detail, a.created_at, u.username
+         FROM audit_log a JOIN users u ON u.id = a.user_id
+        WHERE a.project_id = $1
+        ORDER BY a.created_at DESC, a.id DESC
+        LIMIT 100`,
+      [access.project.id]);
+    res.json({ activity: rows });
   }));
 
   // --- Join by code (private project invitation) ---
