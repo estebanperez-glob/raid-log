@@ -26,11 +26,47 @@ async function getUser(req) {
   const header = req.headers.authorization || '';
   const token = header.startsWith('Bearer ') ? header.slice(7) : null;
   if (!token) return null;
+
+  // API tokens (raid_sk_...) resolve to their owner and are read-only by
+  // default: they can read anything the owner can read, but never mutate.
+  if (token.startsWith('raid_sk_')) {
+    const hash = sha256(token);
+    const row = await db.get(
+      `SELECT u.id, u.username, u.role, t.read_only, t.id AS token_id
+        FROM api_tokens t JOIN users u ON u.id = t.user_id
+       WHERE t.token_hash = $1 AND t.revoked = 0
+         AND (t.expires_at IS NULL OR t.expires_at > to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS'))`,
+      [hash]);
+    if (!row) return null;
+    // Fire-and-forget last-used stamp (never blocks the request).
+    db.run('UPDATE api_tokens SET last_used_at = to_char(now() AT TIME ZONE \'UTC\', \'YYYY-MM-DD HH24:MI:SS\') WHERE id = $1', [row.token_id]).catch(() => {});
+    return { id: row.id, username: row.username, role: row.role, viaApiToken: true, apiTokenReadOnly: Boolean(row.read_only) };
+  }
+
   const row = await db.get(
     `SELECT u.id, u.username, u.role FROM sessions s JOIN users u ON u.id = s.user_id
      WHERE s.token = $1 AND s.created_at >= to_char(now() AT TIME ZONE 'UTC' - interval '30 days', 'YYYY-MM-DD HH24:MI:SS')`,
     [token]);
   return row || null;
+}
+
+// --- API tokens for external integrations ---
+function sha256(value) {
+  return crypto.createHash('sha256').update(String(value)).digest('hex');
+}
+
+// Rate limiter for API-token requests: per token id, 120 req/min.
+const apiTokenHits = new Map();
+function apiTokenRateLimit(req, res, next) {
+  const header = req.headers.authorization || '';
+  const key = header.startsWith('Bearer raid_sk_') ? header.slice(7, 27) : (req.ip || 'unknown');
+  const now = Date.now();
+  const entry = apiTokenHits.get(key) || { count: 0, reset: now + 60000 };
+  if (now > entry.reset) { entry.count = 0; entry.reset = now + 60000; }
+  entry.count += 1;
+  apiTokenHits.set(key, entry);
+  if (entry.count > 120) return res.status(429).json({ error: 'Too many requests, try again later' });
+  next();
 }
 
 // --- Per-project access control ---
@@ -83,6 +119,11 @@ async function requireProjectAccess(req, res, { minRole = 'org-viewer' } = {}) {
     res.status(403).json({ error: 'Insufficient permissions' });
     return null;
   }
+  // API tokens are read-only by default: any write-level access is denied.
+  if (user.viaApiToken && user.apiTokenReadOnly && (LEVELS[minRole] || 0) > LEVELS.viewer) {
+    res.status(403).json({ error: 'API token is read-only' });
+    return null;
+  }
   return { user, project, role };
 }
 
@@ -123,5 +164,5 @@ function requireRole(role) {
 
 module.exports = {
   ah, hashPassword, verifyPassword, getUser, requireUser, requireProjectAccess,
-  authRateLimit, rateLimit, hasRole, requireRole,
+  authRateLimit, rateLimit, hasRole, requireRole, sha256, apiTokenRateLimit,
 };

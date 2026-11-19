@@ -126,6 +126,90 @@
     });
   });
 
+  // --- API tokens (external integrations: Jira, CI/CD) ---
+  document.getElementById('tokens-btn').addEventListener('click', () => {
+    const backdrop = openModal(`
+      <h3 data-i18n="tokens.title"></h3>
+      <p class="muted" data-i18n="tokens.help"></p>
+      <div id="tok-key"></div>
+      <div id="tokens-list"></div>
+      <hr>
+      <h3 data-i18n="tokens.create"></h3>
+      <label data-i18n="tokens.name"></label>
+      <input id="tok-name" maxlength="60" placeholder="e.g. Jira polling">
+      <div class="row" style="gap:1rem">
+        <div>
+          <label data-i18n="tokens.readOnly"></label>
+          <select id="tok-readonly">
+            <option value="1" data-i18n="tokens.readOnly.yes"></option>
+            <option value="0" data-i18n="tokens.readOnly.no"></option>
+        </select>
+      </div>
+      <div class="row" style="gap:1rem">
+        <label data-i18n="tokens.expires"></label>
+        <select id="tok-expires">
+          <option value="" data-i18n="tokens.expires.never"></option>
+          <option value="30">30</option>
+          <option value="90">90</option>
+          <option value="180">180</option>
+        </select>
+      </div>
+      <p class="auth-error" id="tok-error" role="alert"></p>
+      <div class="modal-actions">
+        <button class="btn secondary" id="tok-cancel" data-i18n="common.cancel"></button>
+        <button class="btn" id="tok-create" data-i18n="tokens.create"></button>
+      </div>
+    `);
+    const listEl = backdrop.querySelector('#tokens-list');
+    const keyEl = backdrop.querySelector('#tok-key');
+    async function refreshList() {
+      try {
+        const data = await API.get('/api/tokens');
+        if (!data.tokens.length) {
+          listEl.innerHTML = '<p class="muted">—</p>';
+          return;
+        }
+        listEl.innerHTML = data.tokens.map((t) => `
+          <div class="activity-row">
+            <strong>${escapeHtml(t.name)}</strong>
+            <code class="muted">${escapeHtml(t.prefix)}…</code>
+            <span class="pill ${t.revoked ? 'pill-overdue' : ''}">${t.revoked ? I18N.t('tokens.revoked') : (t.read_only ? I18N.t('tokens.readOnly') : I18N.t('tokens.rw'))}</span>
+            <button class="btn small secondary tok-revoke" data-id="${t.id}" ${t.revoked ? 'disabled' : ''} data-i18n="tokens.revoke"></button>
+          </div>`).join('');
+        I18N.apply();
+      } catch (err) { listEl.innerHTML = '<p class="muted">—</p>'; }
+    }
+    refreshList();
+    listEl.addEventListener('click', async (e) => {
+      const btn = e.target.closest('.tok-revoke');
+      if (!btn || btn.disabled) return;
+      try {
+        await API.del('/api/tokens/' + btn.dataset.id);
+        showToast(I18N.t('tokens.revokedToast'));
+        refreshList();
+      } catch (err) { showToast(err.message, true); }
+    });
+    backdrop.querySelector('#tok-create').addEventListener('click', async () => {
+      const name = backdrop.querySelector('#tok-name').value.trim();
+      const readOnly = backdrop.querySelector('#tok-readonly').value === '1';
+      const expiresSel = backdrop.querySelector('#tok-expires').value;
+      try {
+        const data = await API.post('/api/tokens', { name, read_only: readOnly, expires_in_days: expiresSel ? Number(expiresSel) : undefined });
+        keyEl.innerHTML = `
+          <div class="card" style="padding:0.75rem;margin-bottom:0.75rem">
+            <p class="muted" data-i18n="tokens.showOnce"></p>
+            <input readonly value="${escapeHtml(data.key)}" onclick="this.select()">
+            <p class="muted" data-i18n="tokens.showOnceHelp"></p>
+          </div>
+        `;
+        I18N.apply();
+        refreshList();
+      } catch (err) {
+        backdrop.querySelector('#tok-error').textContent = err.message;
+      }
+    });
+  });
+
   // Upcoming due items widget (next 7 days, across visible projects).
   async function loadUpcoming() {
     try {

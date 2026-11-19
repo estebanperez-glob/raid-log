@@ -206,7 +206,22 @@
     "report.invalidated": "{n} supuestos fueron invalidados — revisar el plan",
     "report.allClear": "Sin ítems abiertos — el proyecto está al día",
     "report.none": "Sin ítems para mostrar",
-    "dash.exportAudit": "Exportar auditoría"
+    "dash.exportAudit": "Exportar auditoría",
+    "tokens.title": "API tokens",
+    "tokens.help": "Llaves para integraciones externas (Jira, CI/CD). Heredan tu acceso a proyectos.",
+    "tokens.create": "Crear token",
+    "tokens.name": "Nombre",
+    "tokens.readOnly": "Solo lectura",
+    "tokens.readOnly.yes": "Solo lectura",
+    "tokens.readOnly.no": "Lectura y escritura",
+    "tokens.rw": "Lectura/escritura",
+    "tokens.expires": "Expira en (días)",
+    "tokens.expires.never": "Nunca",
+    "tokens.revoke": "Revocar",
+    "tokens.revoked": "Revocado",
+    "tokens.revokedToast": "Token revocado",
+    "tokens.showOnce": "⚠️ Copia esta llave ahora — no se mostrará de nuevo.",
+    "tokens.showOnceHelp": "Úsala como header: Authorization: Bearer <llave>"
   },
   "en": {
     "nav.projects": "Projects",
@@ -409,6 +424,21 @@
     "report.invalidated": "{n} assumptions were invalidated — review the plan",
     "report.allClear": "No open items — the project is up to date",
     "report.none": "No items to show",
-    "dash.exportAudit": "Export audit log"
+    "dash.exportAudit": "Export audit log",
+    "tokens.title": "API tokens",
+    "tokens.help": "Keys for external integrations (Jira, CI/CD). They inherit your project access.",
+    "tokens.create": "Create token",
+    "tokens.name": "Name",
+    "tokens.readOnly": "Read-only",
+    "tokens.readOnly.yes": "Read-only",
+    "tokens.readOnly.no": "Read and write",
+    "tokens.rw": "Read/write",
+    "tokens.expires": "Expires in (days)",
+    "tokens.expires.never": "Never",
+    "tokens.revoke": "Revoke",
+    "tokens.revoked": "Revoked",
+    "tokens.revokedToast": "Token revoked",
+    "tokens.showOnce": "⚠️ Copy this key now — it will not be shown again.",
+    "tokens.showOnceHelp": "Use it as: Authorization: Bearer <key>"
   }
 }

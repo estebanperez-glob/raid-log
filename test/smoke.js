@@ -232,6 +232,20 @@ async function main() {
   const notifsDenied = await api('GET', '/api/notifications', {});
   check('notifications denied without token (401)', notifsDenied.status === 401);
 
+  // --- API tokens: create, read with token, write denied, revoke ---
+  const tokCreate = await api('POST', '/api/tokens', { token: ownerToken, body: { name: 'smoke token' } });
+  check('token create 201 with raid_sk_ key', tokCreate.status === 201 && String(tokCreate.data.key).startsWith('raid_sk_'));
+  const tokList = await api('GET', '/api/tokens', { token: ownerToken });
+  check('tokens list 200 includes new token', tokList.status === 200 && tokList.data.tokens.some((t) => t.id === tokCreate.data.token.id));
+  const tokRead = await api('GET', '/api/projects/' + projectId + '/items', { token: tokCreate.data.key });
+  check('api token reads project items (200)', tokRead.status === 200 && Array.isArray(tokRead.data.items));
+  const tokWrite = await api('POST', '/api/projects/' + projectId + '/items', { token: tokCreate.data.key, body: { type: 'risk', title: 'Should fail' } });
+  check('api token write denied (403)', tokWrite.status === 403);
+  const tokRevoke = await api('DELETE', '/api/tokens/' + tokCreate.data.token.id, { token: ownerToken });
+  check('api token revoke 200', tokRevoke.status === 200);
+  const tokRevokedRead = await api('GET', '/api/projects/' + projectId + '/items', { token: tokCreate.data.key });
+  check('revoked api token denied (401)', tokRevokedRead.status === 401);
+
   // --- Cleanup ---
   await api('DELETE', '/api/projects/' + dupProj.data.id, { token: ownerToken });
   await api('DELETE', '/api/projects/' + tplP.data.id, { token: ownerToken });
