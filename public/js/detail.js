@@ -13,6 +13,7 @@
     status: '',
     owner: '',
     overdue: false,
+    priority: '',
     search: '',
     sort: '',
     sortDir: 'asc',
@@ -46,6 +47,7 @@
     if (state.status) params.set('status', state.status);
     if (state.owner) params.set('owner_id', state.owner);
     if (state.overdue) params.set('overdue', '1');
+    if (state.priority) params.set('priority', state.priority);
     const qs = params.toString();
     return '/api/projects/' + projectId + '/items' + (qs ? '?' + qs : '');
   }
@@ -205,10 +207,20 @@
     }
     if (state.sort) {
       const dir = state.sortDir === 'desc' ? -1 : 1;
-      out = [...out].sort((a, b) => {
-        return a[state.sort] == null ? 1 : b[state.sort] == null ? -1
-          : (a[state.sort] || '').toString().localeCompare(b[state.sort] || '') * dir;
-      });
+      if (state.sort === 'priority') {
+        // MoSCoW order (must first); unprioritized items go last.
+        const order = { must: 0, should: 1, could: 2, wont: 3 };
+        out = [...out].sort((a, b) => {
+          const pa = a.priority ? order[a.priority] : 9;
+          const pb = b.priority ? order[b.priority] : 9;
+          return (pa - pb) * dir;
+        });
+      } else {
+        out = [...out].sort((a, b) => {
+          return a[state.sort] == null ? 1 : b[state.sort] == null ? -1
+            : (a[state.sort] || '').toString().localeCompare(b[state.sort] || '') * dir;
+        });
+      }
     }
     return out;
   }
@@ -229,7 +241,7 @@
     const shown = visibleItems(items);
     updateItemsCount();
     if (!shown.length) {
-      tbody.innerHTML = '<tr><td colspan="7" class="empty-state" data-i18n="items.empty"></td></tr>';
+      tbody.innerHTML = '<tr><td colspan="8" class="empty-state" data-i18n="items.empty"></td></tr>';
       I18N.apply();
       return;
     }
@@ -258,6 +270,7 @@
           ${item.description ? `<div class="muted">${escapeHtml(item.description)}</div>` : ''}
           ${extra}
         </td>
+        <td>${item.priority ? `<span class="pill priority-${item.priority}">${I18N.t('priority.' + item.priority)}</span>` : '<span class="muted">—</span>'}</td>
         <td>${statusCell}</td>
         <td>${ownerCell}</td>
         <td>${item.due_date ? escapeHtml(item.due_date) + (isOverdue ? ' <span class="overdue-badge">' + I18N.t('items.overdue') + '</span>' : '') : ''}</td>
@@ -365,16 +378,21 @@
     }
   }
 
-  // --- Bulk bar: status / due date / owner applied to all selected items ---
+  // --- Bulk bar: status / due date / owner / priority applied to all selected items ---
   function populateBulkBar() {
     const statusSel = document.getElementById('bulk-status');
     const ownerSel = document.getElementById('bulk-owner');
+    const prioritySel = document.getElementById('bulk-priority');
     if (!statusSel || statusSel.options.length) return;
     statusSel.innerHTML = `<option value="">${I18N.t('items.bulkNoChange')}</option>`
       + [...new Set(Object.values(STATUSES).flat())].map((s) => `<option value="${s}">${I18N.t('status.' + s)}</option>`).join('');
     ownerSel.innerHTML = `<option value="">${I18N.t('items.bulkNoChange')}</option>`
       + `<option value="none">${I18N.t('items.unassigned')}</option>`
       + state.ownerOptions.map((p) => `<option value="${p.id}">${escapeHtml(p.username)}</option>`).join('');
+    if (prioritySel && !prioritySel.options.length) {
+      prioritySel.innerHTML = `<option value="">${I18N.t('items.bulkNoChange')}</option>`
+        + ['must', 'should', 'could', 'wont'].map((p) => `<option value="${p}">${I18N.t('priority.' + p)}</option>`).join('');
+    }
   }
 
   function wireBulkBar() {
@@ -385,9 +403,11 @@
       const status = document.getElementById('bulk-status').value;
       const due = document.getElementById('bulk-due').value;
       const owner = document.getElementById('bulk-owner').value;
+      const priority = document.getElementById('bulk-priority')?.value;
       if (status) fields.status = status;
       if (due) fields.due_date = due;
       if (owner) fields.owner_id = owner === 'none' ? null : Number(owner);
+      if (priority) fields.priority = priority;
       if (!Object.keys(fields).length) {
         showToast(I18N.t('items.bulkNothing'), true);
         return;
@@ -430,6 +450,7 @@
               <div class="kanban-card-title">${escapeHtml(item.title)}</div>
               <div class="kanban-card-meta">
                 <span class="pill type-${item.type}">${I18N.t(TYPE_KEYS[item.type])}</span>
+                ${item.priority ? `<span class="pill priority-${item.priority}">${I18N.t('priority.' + item.priority)}</span>` : ''}
                 ${item.due_date ? `<span class="muted">${escapeHtml(item.due_date)}</span>` : ''}
                 ${item.owner_username ? `<span class="muted">👤 ${escapeHtml(item.owner_username)}</span>` : ''}
               </div>
@@ -560,6 +581,15 @@
           <select id="it-status">${statusOptions(type)}</select>
         </div>
       </div>
+      <div class="form-row">
+        <div>
+          <label data-i18n="items.priority"></label>
+          <select id="it-priority">
+            <option value="" data-i18n="items.priorityNone"></option>
+            ${['must', 'should', 'could', 'wont'].map((p) => `<option value="${p}" ${editing?.priority === p ? 'selected' : ''}>${I18N.t('priority.' + p)}</option>`).join('')}
+          </select>
+        </div>
+      </div>
       <label data-i18n="items.field.title"></label>
       <input id="it-title" maxlength="120" value="${escapeHtml(editing?.title || '')}">
       <label data-i18n="items.description"></label>
@@ -663,6 +693,7 @@
         title: backdrop.querySelector('#it-title').value,
         description: backdrop.querySelector('#it-description').value,
         status: statusSel.value,
+        priority: backdrop.querySelector('#it-priority').value || null,
         owner_id: ownerSel.value ? Number(ownerSel.value) : null,
         due_date: dueInput.value || null,
         action_plan: actionInput.value,
@@ -882,6 +913,10 @@
     state.overdue = e.target.checked;
     loadItems();
   });
+  document.getElementById('filter-priority').addEventListener('change', (e) => {
+    state.priority = e.target.value;
+    loadItems();
+  });
   document.getElementById('filter-search').addEventListener('input', (e) => {
     state.search = e.target.value.trim();
     renderItems(state.lastItems || []);
@@ -931,6 +966,7 @@
       status: state.status,
       owner: state.owner,
       overdue: state.overdue,
+      priority: state.priority,
       search: state.search,
     };
   }
@@ -939,9 +975,11 @@
     state.status = f.status || '';
     state.owner = f.owner || '';
     state.overdue = Boolean(f.overdue);
+    state.priority = f.priority || '';
     state.search = f.search || '';
     document.getElementById('filter-status').value = state.status;
     document.getElementById('filter-owner').value = state.owner;
+    document.getElementById('filter-priority').value = state.priority;
     document.getElementById('filter-overdue').checked = state.overdue;
     document.getElementById('filter-search').value = state.search;
     document.querySelectorAll('#type-tabs button').forEach((b) => {

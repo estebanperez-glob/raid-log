@@ -18,6 +18,8 @@ const STATUSES = {
 
 const LEVELS3 = ['low', 'medium', 'high'];
 const SEVERITIES = ['low', 'medium', 'high', 'critical'];
+// MoSCoW: order of attention for the team (orthogonal to severity/impact).
+const PRIORITIES = ['must', 'should', 'could', 'wont'];
 
 function logAudit(projectId, userId, action, entityType, entityId, detail) {
   return db.run(
@@ -94,6 +96,11 @@ function validateItemPayload(body, { existing = null } = {}) {
   // dependency
   if (body.depends_on !== undefined) item.depends_on = String(body.depends_on ?? '').trim() || null;
   if (body.decision_outcome !== undefined) item.decision_outcome = String(body.decision_outcome ?? '').trim() || null;
+  // MoSCoW priority (all types)
+  if (body.priority !== undefined) {
+    if (body.priority !== null && !PRIORITIES.includes(body.priority)) errors.push('Invalid priority');
+    else item.priority = body.priority;
+  }
   return { errors, item };
 }
 
@@ -118,6 +125,9 @@ function register(app) {
     }
     if (req.query.overdue === '1') {
       clauses.push(`due_date IS NOT NULL AND due_date <> '' AND due_date < to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD') AND status NOT IN ('closed', 'mitigated', 'validated', 'satisfied')`);
+    }
+    if (req.query.priority && PRIORITIES.includes(req.query.priority)) {
+      clauses.push(`priority = $${params.push(req.query.priority)}`);
     }
     const rows = await db.all(
       `SELECT ri.*, u.username AS owner_username, cu.username AS created_by_username
@@ -148,14 +158,14 @@ function register(app) {
     const info = await db.run(
       `INSERT INTO raid_items
          (project_id, type, title, description, status, owner_id, due_date, action_plan,
-          probability, impact, mitigation, validation_plan, severity, resolution, depends_on, decision_outcome, created_by)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17) RETURNING id`,
+          probability, impact, mitigation, validation_plan, severity, resolution, depends_on, decision_outcome, priority, created_by)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18) RETURNING id`,
       [
         project.id, item.type, item.title, item.description, item.status || 'open',
         item.owner_id ?? null, item.due_date ?? null, item.action_plan ?? null,
         item.probability ?? null, item.impact ?? null, item.mitigation ?? null,
         item.validation_plan ?? null, item.severity ?? null, item.resolution ?? null,
-        item.depends_on ?? null, item.decision_outcome ?? null, user.id,
+        item.depends_on ?? null, item.decision_outcome ?? null, item.priority ?? null, user.id,
       ]);
     const itemId = Number(info.lastInsertRowid);
     await logAudit(project.id, user.id, 'create', 'item', itemId, `Added ${item.type}: "${item.title}"`);
@@ -246,6 +256,10 @@ function register(app) {
       }
     }
     if (req.body.status !== undefined) updates.status = req.body.status;
+    if (req.body.priority !== undefined) {
+      if (req.body.priority !== null && !PRIORITIES.includes(req.body.priority)) return res.status(400).json({ error: 'Invalid priority' });
+      updates.priority = req.body.priority;
+    }
     if (!Object.keys(updates).length) return res.status(400).json({ error: 'Nothing to update' });
 
     // Load target items (must belong to this project).
@@ -308,12 +322,12 @@ function register(app) {
     const info = await db.run(
       `INSERT INTO raid_items
          (project_id, type, title, description, status, owner_id, due_date, action_plan,
-          probability, impact, mitigation, validation_plan, severity, resolution, depends_on, decision_outcome, created_by)
-       VALUES ($1,$2,$3,$4,'open',NULL,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15) RETURNING id`,
+          probability, impact, mitigation, validation_plan, severity, resolution, depends_on, decision_outcome, priority, created_by)
+       VALUES ($1,$2,$3,$4,'open',NULL,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16) RETURNING id`,
       [
         item.project_id, item.type, newTitle, item.description, item.due_date, item.action_plan,
         item.probability, item.impact, item.mitigation, item.validation_plan,
-        item.severity, item.resolution, item.depends_on, item.decision_outcome, user.id,
+        item.severity, item.resolution, item.depends_on, item.decision_outcome, item.priority, user.id,
       ]);
     const newId = Number(info.lastInsertRowid);
     await logAudit(item.project_id, user.id, 'create', 'item', newId, `Duplicated ${item.type} "${item.title}"`);

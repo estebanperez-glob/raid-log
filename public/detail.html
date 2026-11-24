@@ -54,6 +54,13 @@
         <option value="" data-i18n="items.filterAll"></option>
         <option value="me" data-i18n="items.filterMine"></option>
       </select>
+      <select id="filter-priority" style="max-width:180px">
+        <option value="" data-i18n="items.filterAllPriorities"></option>
+        <option value="must" data-i18n="priority.must"></option>
+        <option value="should" data-i18n="priority.should"></option>
+        <option value="could" data-i18n="priority.could"></option>
+        <option value="wont" data-i18n="priority.wont"></option>
+      </select>
       <label style="display:flex;align-items:center;gap:0.4rem;margin:0;font-weight:400">
         <input type="checkbox" id="filter-overdue" style="width:auto">
         <span data-i18n="items.filterOverdue"></span>
@@ -84,6 +91,7 @@
               <th class="col-check"><input type="checkbox" id="check-all" style="width:auto" aria-label="Select all"></th>
               <th data-i18n="items.type"></th>
               <th><button class="sort-btn" data-sort="title" data-i18n="items.field.title"></button></th>
+              <th><button class="sort-btn" data-sort="priority" data-i18n="items.priority"></button></th>
               <th data-i18n="items.status"></th>
               <th data-i18n="items.owner"></th>
               <th><button class="sort-btn" data-sort="due_date" data-i18n="items.dueDate"></button></th>
@@ -113,6 +121,7 @@
       <select id="bulk-status" style="max-width:170px"></select>
       <input type="date" id="bulk-due" style="max-width:170px">
       <select id="bulk-owner" style="max-width:170px"></select>
+      <select id="bulk-priority" style="max-width:170px"></select>
       <button class="btn small" id="bulk-apply">Aplicar</button>
       <button class="btn secondary small" id="bulk-clear">✕</button>
     </div>

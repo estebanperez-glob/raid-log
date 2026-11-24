@@ -115,6 +115,20 @@ async function main() {
   const bad = await api('POST', '/api/projects/' + projectId + '/items', { token: ownerToken, body: { type: 'risk', title: 'x', status: 'resolved' } });
   check('invalid status for type rejected 400', bad.status === 400);
 
+  // --- MoSCoW priority ---
+  const prioItem = await api('POST', '/api/projects/' + projectId + '/items', { token: ownerToken, body: { type: 'risk', title: 'Smoke priority', priority: 'must' } });
+  check('create item with priority 201', prioItem.status === 201 && prioItem.data.id);
+  const badPrio = await api('POST', '/api/projects/' + projectId + '/items', { token: ownerToken, body: { type: 'risk', title: 'x', priority: 'urgent' } });
+  check('invalid priority rejected 400', badPrio.status === 400);
+  const prioList = await api('GET', '/api/projects/' + projectId + '/items?priority=must', { token: ownerToken });
+  check('filter by priority must 200 (1)', prioList.status === 200 && prioList.data.items.length === 1 && prioList.data.items[0].priority === 'must');
+  const prioUpd = await api('PUT', '/api/items/' + prioItem.data.id, { token: ownerToken, body: { priority: 'wont' } });
+  check('update priority 200', prioUpd.status === 200);
+  const prioClear = await api('PUT', '/api/items/' + prioItem.data.id, { token: ownerToken, body: { priority: null } });
+  check('clear priority (null) 200', prioClear.status === 200);
+  const prioBulk = await api('POST', '/api/projects/' + projectId + '/items/bulk', { token: ownerToken, body: { ids: [risk.id, issue.id], priority: 'should' } });
+  check('bulk update priority 200 (2)', prioBulk.status === 200 && prioBulk.data.updated === 2);
+
   // Update
   const upd = await api('PUT', '/api/items/' + risk.id, { token: memberToken, body: { status: 'mitigated' } });
   check('member (editor) updates item 200', upd.status === 200);
@@ -186,9 +200,9 @@ async function main() {
 
   // --- Duplicate project ---
   const dupProj = await api('POST', '/api/projects/' + projectId + '/duplicate', { token: ownerToken });
-  check('duplicate project 201 (5 items copied)', dupProj.status === 201 && dupProj.data.items_copied === 5);
+  check('duplicate project 201 (6 items copied)', dupProj.status === 201 && dupProj.data.items_copied === 6);
   const dupProjList = await api('GET', '/api/projects/' + dupProj.data.id + '/items', { token: ownerToken });
-  check('duplicated project items 200 (5)', dupProjList.status === 200 && dupProjList.data.items.length === 5);
+  check('duplicated project items 200 (6)', dupProjList.status === 200 && dupProjList.data.items.length === 6);
   const dupOwner = await api('GET', '/api/projects/' + dupProj.data.id, { token: ownerToken });
   check('duplicated project owned by caller', dupOwner.status === 200 && dupOwner.data.project.my_role === 'owner');
   const dupProjForbidden = await api('POST', '/api/projects/' + projectId + '/duplicate', { token: outsiderToken });

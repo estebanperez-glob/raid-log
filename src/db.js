@@ -98,12 +98,19 @@ CREATE TABLE IF NOT EXISTS raid_items (
   -- dependency-specific
   depends_on TEXT,
   decision_outcome TEXT,
+  -- MoSCoW priority (order of attention for the team, orthogonal to severity).
+  -- Nullable: optional field, legacy items have no priority.
+  priority TEXT CHECK (priority IN ('must', 'should', 'could', 'wont') OR priority IS NULL),
   created_by INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   created_at TEXT NOT NULL DEFAULT (to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')),
   updated_at TEXT NOT NULL DEFAULT (to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS'))
 );
 CREATE INDEX IF NOT EXISTS idx_raid_items_project ON raid_items(project_id);
 CREATE INDEX IF NOT EXISTS idx_raid_items_owner ON raid_items(owner_id);
+
+-- MoSCoW priority (order of attention, orthogonal to severity). Nullable:
+-- optional field, legacy items have no priority.
+ALTER TABLE raid_items ADD COLUMN IF NOT EXISTS priority TEXT CHECK (priority IN ('must', 'should', 'could', 'wont') OR priority IS NULL);
 
 -- Comments per RAID item.
 CREATE TABLE IF NOT EXISTS comments (

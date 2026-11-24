@@ -166,6 +166,15 @@ tr:hover td { background: var(--surface-alt, rgba(60,43,142,0.04)); }
 .pill.level-low { background: #e2f6ec; color: #177a4e; }
 .pill.level-medium { background: #fdf1dc; color: #96620f; }
 .pill.level-high, .pill.level-critical { background: #fde3e9; color: #b02448; }
+/* MoSCoW priority pills */
+.pill.priority-must { background: #fde3e9; color: #b02448; }
+.pill.priority-should { background: #fdf1dc; color: #96620f; }
+.pill.priority-could { background: #e5ecfb; color: #2b4ea0; }
+.pill.priority-wont { background: #ececf1; color: #6b6b7a; }
+[data-theme="dark"] .pill.priority-must { background: rgba(176,36,77,0.25); color: #ff8fae; }
+[data-theme="dark"] .pill.priority-should { background: #4a3a10; color: #ffd479; }
+[data-theme="dark"] .pill.priority-could { background: #1c2f5e; color: #9db8f0; }
+[data-theme="dark"] .pill.priority-wont { background: #3a3a48; color: #b5b5c4; }
 .overdue-badge {
   background: var(--danger, #d9365c);
   color: #fff;

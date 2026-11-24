@@ -50,6 +50,7 @@
           <thead>
             <tr>
               <th data-i18n="items.field.title"></th>
+              <th data-i18n="items.priority"></th>
               <th data-i18n="items.severity"></th>
               <th data-i18n="items.status"></th>
               <th data-i18n="items.owner"></th>
@@ -79,6 +80,7 @@
             <tr>
               <th data-i18n="items.type"></th>
               <th data-i18n="items.field.title"></th>
+              <th data-i18n="items.priority"></th>
               <th data-i18n="items.status"></th>
               <th data-i18n="items.owner"></th>
               <th data-i18n="items.dueDate"></th>
@@ -127,21 +129,28 @@
             .replace('{overdue}', overdue.length);
           document.getElementById('exec-summary').innerHTML = `<p class="exec-text">${escapeHtml(execSummary)}</p>`;
 
-          // Top risks/issues: open risks + issues sorted by severity.
+          // Top risks/issues: open risks + issues, MoSCoW priority first, then severity.
           const SEV_ORDER = { critical: 0, high: 1, medium: 2, low: 3 };
+          const MOSCOW_ORDER = { must: 0, should: 1, could: 2, wont: 3 };
+          const prioOf = (i) => (i.priority ? MOSCOW_ORDER[i.priority] : 4);
           const topItems = openItems
             .filter((i) => i.type === 'risk' || i.type === 'issue')
-            .sort((a, b) => (SEV_ORDER[a.severity] ?? 3) - (SEV_ORDER[b.severity] ?? 3))
+            .sort((a, b) => {
+              const pd = prioOf(a) - prioOf(b);
+              if (pd !== 0) return pd;
+              return (SEV_ORDER[a.severity] ?? 3) - (SEV_ORDER[b.severity] ?? 3);
+            })
             .slice(0, 10);
           document.getElementById('exec-tbody').innerHTML = topItems.length
             ? topItems.map((i) => `
             <tr>
               <td>${escapeHtml(i.title)}</td>
+              <td>${i.priority ? `<span class="pill priority-${i.priority}">${t('priority.' + i.priority)}</span>` : '—'}</td>
               <td>${i.severity ? I18N.t(SEV_KEYS[i.severity]) : '—'}</td>
               <td>${I18N.t(STATUS_KEYS[i.status] || i.status)}</td>
               <td>${escapeHtml(i.owner_username || '—')}</td>
               <td>${escapeHtml(i.due_date || '—')}</td>
-            </tr>`).join('') : `<tr><td colspan="5" class="muted">${t('report.none')}</td></tr>`;
+            </tr>`).join('') : `<tr><td colspan="6" class="muted">${t('report.none')}</td></tr>`;
 
           // Upcoming due items (next 7 days or overdue).
           const horizon = new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10);
@@ -161,19 +170,23 @@
             <div class="activity-row"><span>${t('report.trendSummary').replace('{created}', totalCreated).replace('{closed}', totalClosed).replace('{open}', openNow)}</span></div>
             ${weeks.map((w) => `<div class="activity-row"><span>${w.week}</span><span class="activity-time">+${w.created} / -${w.closed}</span></div>`).join('')}`;
 
-          // Highlights: overdue + invalidated assumptions.
+          // Highlights: overdue + invalidated assumptions + open Must items.
           const invalidated = all.filter((i) => i.type === 'assumption' && i.status === 'invalidated');
+          const openMust = openItems.filter((i) => i.priority === 'must');
           const highlights = [];
+          if (openMust.length) highlights.push(`🔴 ${t('report.openMust').replace('{n}', openMust.length)}`);
           if (overdue.length) highlights.push(`⚠️ ${t('report.overdueCount').replace('{n}', overdue.length)}`);
           if (invalidated.length) highlights.push(`❌ ${t('report.invalidated').replace('{n}', invalidated.length)}`);
           if (openItems.length === 0) highlights.push(`✅ ${t('report.allClear')}`);
           document.getElementById('exec-highlights').innerHTML = highlights.map((h) => `<div class="activity-row">${escapeHtml(h)}</div>`).join('');
 
-          // Full RAID matrix (all items).
-          document.getElementById('report-tbody').innerHTML = all.map((i) => `
+          // Full RAID matrix (all items), MoSCoW order: must first, wont last.
+          const matrixItems = [...all].sort((a, b) => prioOf(a) - prioOf(b));
+          document.getElementById('report-tbody').innerHTML = matrixItems.map((i) => `
             <tr>
               <td>${I18N.t(TYPE_KEYS[i.type] || i.type)}</td>
               <td>${escapeHtml(i.title)}</td>
+              <td>${i.priority ? `<span class="pill priority-${i.priority}">${t('priority.' + i.priority)}</span>` : '—'}</td>
               <td>${I18N.t(STATUS_KEYS[i.status] || i.status)}</td>
               <td>${escapeHtml(i.owner_username || '—')}</td>
               <td>${escapeHtml(i.due_date || '—')}</td>
