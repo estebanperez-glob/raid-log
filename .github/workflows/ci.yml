@@ -8,11 +8,12 @@ on:
 
 jobs:
   # SEC-09: SAST with CodeQL (SSDLC v3.2 §10)
+  # Private repo without Advanced Security: results go to job logs
+  # (upload: false) instead of the Security tab, which needs a GHAS license.
   codeql:
     name: CodeQL SAST
     runs-on: ubuntu-latest
     permissions:
-      security-events: write
       contents: read
     steps:
       - uses: actions/checkout@v4
@@ -21,6 +22,9 @@ jobs:
           languages: javascript
           queries: security-extended
       - uses: github/codeql-action/analyze@v3
+        with:
+          upload: false
+          output: sarif-results
 
   # SEC-10: dependency vulnerabilities (fail on high+)
   audit:
