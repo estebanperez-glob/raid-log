@@ -38,6 +38,8 @@ CREATE TABLE IF NOT EXISTS sessions (
   created_at TEXT NOT NULL DEFAULT (to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS'))
 );
 CREATE INDEX IF NOT EXISTS idx_sessions_user_id ON sessions(user_id);
+-- Sliding inactivity timeout (SSDLC v3.2 §8.3): refreshed on each authenticated use.
+ALTER TABLE sessions ADD COLUMN IF NOT EXISTS last_used_at TEXT;
 
 -- Role-based access (Retro Board / OCAssistant style): 'user' < 'admin' < 'master'.
 ALTER TABLE users ADD COLUMN IF NOT EXISTS role TEXT NOT NULL DEFAULT 'user';

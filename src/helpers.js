@@ -45,9 +45,39 @@ async function getUser(req) {
 
   const row = await db.get(
     `SELECT u.id, u.username, u.role FROM sessions s JOIN users u ON u.id = s.user_id
-     WHERE s.token = $1 AND s.created_at >= to_char(now() AT TIME ZONE 'UTC' - interval '30 days', 'YYYY-MM-DD HH24:MI:SS')`,
+     WHERE s.token = $1 AND s.created_at >= to_char(now() AT TIME ZONE 'UTC' - interval '30 days', 'YYYY-MM-DD HH24:MI:SS')
+       AND (s.last_used_at IS NULL OR s.last_used_at >= to_char(now() AT TIME ZONE 'UTC' - interval '7 days', 'YYYY-MM-DD HH24:MI:SS'))`,
     [token]);
+  if (row) touchSession(token); // fire-and-forget sliding timeout refresh
   return row || null;
+}
+
+// --- Session hygiene (SSDLC v3.2 §8.3/§8.4) ---
+// Sliding inactivity timeout: a session unused for 7 days is rejected and
+// purged; active sessions refresh last_used_at. Absolute expiry stays 30 days.
+const SESSION_INACTIVITY_DAYS = 7;
+
+async function touchSession(token) {
+  try {
+    await db.run(
+      `UPDATE sessions SET last_used_at = to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')
+       WHERE token = $1`, [token]);
+  } catch (e) { /* non-fatal */ }
+}
+
+// Purge expired sessions (>30 days) and audit entries older than 365 days.
+// Runs at startup and then every 24h. audit_log retention (>=90 days required)
+// is kept well above the minimum.
+function startSessionPurge() {
+  const purge = async () => {
+    try {
+      await db.run(`DELETE FROM sessions WHERE created_at < to_char(now() AT TIME ZONE 'UTC' - interval '30 days', 'YYYY-MM-DD HH24:MI:SS')`);
+      await db.run(`DELETE FROM sessions WHERE last_used_at IS NOT NULL AND last_used_at < to_char(now() AT TIME ZONE 'UTC' - interval '7 days', 'YYYY-MM-DD HH24:MI:SS')`);
+      await db.run(`DELETE FROM audit_log WHERE created_at < to_char(now() AT TIME ZONE 'UTC' - interval '365 days', 'YYYY-MM-DD HH24:MI:SS')`);
+    } catch (e) { console.error('Purge job error:', e.message); }
+  };
+  purge();
+  return setInterval(purge, 24 * 60 * 60 * 1000);
 }
 
 // --- API tokens for external integrations ---
@@ -165,4 +195,5 @@ function requireRole(role) {
 module.exports = {
   ah, hashPassword, verifyPassword, getUser, requireUser, requireProjectAccess,
   authRateLimit, rateLimit, hasRole, requireRole, sha256, apiTokenRateLimit,
+  startSessionPurge,
 };
