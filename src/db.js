@@ -184,6 +184,13 @@ CREATE TABLE IF NOT EXISTS api_tokens (
   created_at TEXT NOT NULL DEFAULT (to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS'))
 );
 CREATE INDEX IF NOT EXISTS idx_api_tokens_user ON api_tokens(user_id);
+
+-- SSO (OIDC) state for CSRF protection. Rows are single-use with 10-min TTL.
+CREATE TABLE IF NOT EXISTS sso_states (
+  state TEXT PRIMARY KEY,
+  nonce TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS'))
+);
 `;
 
 async function initSchema() {

@@ -47,8 +47,19 @@
 `actions: read` agregado (17c7a5f) — el action de CodeQL llama a la API de
 workflow runs.
 
-## Pendiente para próximas rondas
+## Ronda 3 — Signed commits + SSO (2026-11-24)
 
-- SEC-11: dependency review en PRs (actions/dependency-review-action)
-- Signed commits (gap 6)
-- SSO contra Globant IDP (gap 9, futuro)
+| ID | Caso | Resultado | Nota |
+|---|---|---|---|
+| SEC-11 | Dependency review en PRs | ✓ | actions/dependency-review-action@v4, fail-on-severity: high |
+| SEC-12 | Commits firmados localmente | ✓ | GPG RSA 1D6186FDAFBC3D92, todos los commits recientes `G` |
+| SEC-13 | Badge "Verified" en GitHub | ⏳ | Manual: subir llave pública (`.coda/tmp/gpg-public-key.asc`) — ver `signed-commits-guide.md` |
+| SEC-14 | SSO dormido sin config | ✓ | Sin SSO_ENABLED las rutas no se registran; smoke 76/76 y security 9/9 sin cambios |
+| SEC-15 | Flujo OIDC end-to-end | ⏳ | Requiere client_id/secret del Globant IDP (registro de la app) |
+
+## Estado final SSDLC v3.2 (tier I1)
+
+Todos los controles aplicables implementados. Pendientes manuales/externos:
+- Subir llave GPG pública a GitHub (5 min, desde red sin bloqueo)
+- Registrar la app en Globant IDP para activar SSO (env vars ya soportadas)
+

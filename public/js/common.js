@@ -1,4 +1,15 @@
 // Common client utilities: API client, theme, i18n, toasts, modals, header.
+// SSO return: capture token from fragment (#s=1&token=...) before anything else.
+(function captureSsoFragment() {
+  if (!location.hash.startsWith('#sso=1')) return;
+  const params = new URLSearchParams(location.hash.slice(1));
+  const token = params.get('token');
+  if (token) {
+    localStorage.setItem('oca_token', token);
+    history.replaceState(null, '', location.pathname + location.search);
+  }
+})();
+
 const API = {
   async request(method, url, body) {
     const token = localStorage.getItem('oca_token');

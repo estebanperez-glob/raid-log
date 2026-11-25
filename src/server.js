@@ -32,6 +32,7 @@ app.use(express.static(path.join(__dirname, '..', 'public')));
 
 // Route modules
 require('./routes/auth').register(app);
+require('./routes/sso').register(app); // dormant unless SSO_ENABLED=true
 require('./routes/projects').register(app);
 require('./routes/items').register(app);
 require('./routes/dashboard').register(app);
