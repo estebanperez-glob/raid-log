@@ -35,8 +35,20 @@
 - **8.4 Traceability:** retención audit_log 365 días ≥ 90 requeridos (SEC-06)
 - **8.7/8.9.2 Validación y errores:** sin regresiones (smoke 76/76, SEC-08)
 
+## Ronda 2 — SAST + dependency scanning en CI (2026-11-24)
+
+| ID | Caso | Resultado | Nota |
+|---|---|---|---|
+| SEC-09 | CodeQL SAST en push/PR | ✓ | Run #4 verde; `upload: false` (sin licencia GHAS en repo privado, resultados en logs) |
+| SEC-10 | npm audit bloquea high+ | ✓ | 0 vulnerabilidades; job fallaría con high+ |
+| — | Smoke 76 checks en CI | ✓ | Postgres 16 efímero, server en puerto 3001 |
+
+**Fixes durante la ronda:** SARIF upload deshabilitado (8e9a095) y permiso
+`actions: read` agregado (17c7a5f) — el action de CodeQL llama a la API de
+workflow runs.
+
 ## Pendiente para próximas rondas
 
-- SAST (CodeQL) + `npm audit` en CI (gap 2 de la auditoría)
+- SEC-11: dependency review en PRs (actions/dependency-review-action)
 - Signed commits (gap 6)
 - SSO contra Globant IDP (gap 9, futuro)
